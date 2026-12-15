@@ -1,0 +1,1792 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="color-scheme" content="dark"/>
+<link rel="icon" href="data:,"/>
+<title>你今日死咗未？— 死法研究所</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans+SC:wght@400;700;900&family=Noto+Sans+JP:wght@400;700;900&family=Noto+Sans+KR:wght@400;700;900&family=Bowlby+One&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c0c0f; --panel:#17171c; --panel2:#1f1f26; --line:#2c2c35;
+    --ink:#f2f0e9; --muted:#a8a5a0; --red:#e5383b; --red-dark:#8d1d22;
+    --yellow:#ffc300; --green:#38d97f; --purple:#9b5de5; --cyan:#00bbf9;
+    --bottom-padding:0px;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","Noto Sans SC","Noto Sans JP","Noto Sans KR",system-ui,-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button,[role="button"]{min-height:44px;min-width:44px}
+  a{color:var(--yellow)}
+  .wrap{max-width:980px;margin:0 auto;padding:10px 10px 20px}
+  /* Game stage — everything in-game lives inside this frame */
+  .stage{position:relative;background:#08080a;border:1px solid #333;border-radius:20px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+  canvas{display:block;width:100%;height:auto;aspect-ratio:900/540;background:radial-gradient(1200px 500px at 50% -10%, #2a1218 0%, #131318 42%, #08080a 100%);touch-action:none}
+  /* Fullscreen — stage fills the screen, canvas scales by ratio (contain, no distortion), HUD/controls stay on top */
+  .stage:fullscreen,.stage:-webkit-full-screen{border:0;border-radius:0;background:#000;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+  .stage:fullscreen canvas,.stage:-webkit-full-screen canvas{width:100vw;height:100vh;max-width:100%;max-height:100%;object-fit:contain;background:#08080a}
+  .stage:fullscreen .overlay,.stage:-webkit-full-screen .overlay{padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+  .fs-menu-btn{margin-top:10px;width:100%}
+  /* In-game HUD — top inside the canvas frame, translucent, compact */
+  .hud-in{position:absolute;left:0;right:0;top:0;z-index:7;padding:8px 10px 14px;background:linear-gradient(180deg,rgba(0,0,0,.68) 0%,rgba(0,0,0,.42) 62%,rgba(0,0,0,0) 100%);pointer-events:none}
+  .hud-main{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-height:32px}
+  .hud-chip{display:inline-flex;align-items:center;gap:4px;background:rgba(10,10,14,.62);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.13);border-radius:999px;padding:4px 9px;font-size:13px;font-weight:800;line-height:1.25;white-space:nowrap}
+  .hud-chip .hud-num,.hud-chip b{font-variant-numeric:tabular-nums;font-weight:900}
+  #timeVal{display:inline-block;min-width:52px}
+  #scoreVal{display:inline-block;min-width:30px;color:var(--yellow)}
+  #coinVal{display:inline-block;min-width:26px;color:var(--green)}
+  .hud-sub{color:var(--yellow);font-size:11px;font-variant-numeric:tabular-nums;min-width:28px}
+  .hud-chip.mode{color:#cfccc6;font-size:12px;max-width:210px;overflow:hidden;text-overflow:ellipsis}
+  .hud-spacer{flex:1;min-width:4px}
+  .hud-btn{pointer-events:auto;background:rgba(10,10,14,.68);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);color:var(--ink);border-radius:999px;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .hud-btn:active{transform:scale(.96)}
+  .hud-subrow{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:nowrap;min-height:22px}
+  .hud-life{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:#e8e6e0;background:rgba(10,10,14,.5);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+  .hud-life i{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none;box-shadow:0 0 0 3px rgba(56,217,127,.15)}
+  .hud-life.danger i{background:var(--red);box-shadow:0 0 0 3px rgba(229,56,59,.18)}
+  .hud-danger{font-size:11.5px;font-weight:800;color:#ffb3b5;background:rgba(141,29,34,.55);border:1px solid rgba(229,56,59,.45);border-radius:999px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hud-meta{margin-left:auto;font-size:11px;font-weight:700;color:rgba(242,240,233,.78);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .hud-meta b{color:var(--ink)}
+  /* Goal bar — second row inside HUD */
+  .goalbar{margin-top:6px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 10px;display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800}
+  .goalbar[hidden]{display:none}
+  .goalbar .track{flex:1;height:7px;background:#2a2a33;border-radius:999px;overflow:hidden;min-width:40px}
+  .goalbar .track i{display:block;height:100%;width:0%;background:var(--green);transition:width .25s}
+  .goalbar .fx{color:var(--yellow);white-space:nowrap;font-size:11px}
+  #goalLabel{white-space:nowrap;font-variant-numeric:tabular-nums}
+  /* Overlays */
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(5,5,8,.78);backdrop-filter:blur(3px);z-index:10}
+  .overlay[hidden]{display:none}
+  .card{width:min(560px,100%);max-height:100%;overflow-y:auto;background:#121218;border:1px solid #34343f;border-radius:20px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center}
+  .card.wide{width:min(700px,100%)}
+  .card.left{text-align:left}
+  .card h1{font-family:"Bowlby One","Noto Sans TC",sans-serif;font-size:clamp(28px,6vw,44px);line-height:.98;margin:6px 0 8px;letter-spacing:.02em}
+  .card h1 span{color:var(--red)}
+  .card h2{margin:4px 0 8px;font-size:25px;line-height:1.15}
+  .card h3.sec{margin:18px 0 8px;font-size:15px;letter-spacing:.06em;color:var(--yellow);text-align:left}
+  .card h3.sec:first-child{margin-top:2px}
+  .card p{color:#cfccc6;line-height:1.65;margin:8px 0;font-size:15px}
+  .card p.small{font-size:13px;color:var(--muted)}
+  .skull{font-size:42px;line-height:1}
+  .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  .btn{border:0;border-radius:999px;padding:0 22px;font-weight:900;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;color:var(--ink)}
+  .btn-primary{background:var(--red);color:#fff;box-shadow:0 8px 22px rgba(229,56,59,.35)}
+  .btn-yellow{background:var(--yellow);color:#111}
+  .btn-green{background:var(--green);color:#0b2013}
+  .btn-ghost{background:#23232c;color:var(--ink);border:1px solid #3a3a46}
+  .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .btn:active{transform:scale(.98)}
+  .btn-big{font-size:19px;min-height:60px;padding:0 34px;width:100%}
+  /* Menu */
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 8px}
+  .seg button{background:#1d1d25;border:1px solid #3a3a46;color:var(--ink);border-radius:14px;padding:12px 10px;font-weight:900;font-size:16px;cursor:pointer;line-height:1.35;font-family:inherit}
+  .seg button small{display:block;font-weight:600;font-size:12px;color:var(--muted);margin-top:2px}
+  .seg button.on{border-color:var(--red);background:#2a1216;box-shadow:inset 0 0 0 1px var(--red)}
+  .seg button.on small{color:#e8b4b6}
+  .diffrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 2px}
+  .diffrow button{background:#1d1d25;border:1px solid #3a3a46;color:var(--ink);border-radius:999px;padding:0 16px;font-weight:800;font-size:13px;cursor:pointer;min-height:38px;font-family:inherit}
+  .diffrow button.on{border-color:var(--yellow);color:var(--yellow);background:#2a2210}
+  .menu-utils{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .menu-utils button{background:#1d1d25;border:1px solid #3a3a46;color:var(--ink);border-radius:14px;font-weight:900;font-size:14px;cursor:pointer;padding:10px 6px;line-height:1.4;font-family:inherit}
+  .menu-utils button small{display:block;color:var(--muted);font-weight:600;font-size:11px}
+  .wallet-line{display:inline-flex;gap:8px;align-items:center;background:#241d08;border:1px solid #554410;color:var(--yellow);border-radius:999px;padding:6px 14px;font-weight:900;font-size:14px;margin-top:4px}
+  /* Levels */
+  .lvl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
+  .lvl{background:#1a1a21;border:1px solid #34343f;border-radius:14px;padding:12px;cursor:pointer;color:var(--ink);width:100%;font-family:inherit;text-align:left}
+  .lvl:hover{border-color:#565664}
+  .lvl.locked{opacity:.5;cursor:not-allowed}
+  .lvl .top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .lvl b{font-size:15px}
+  .lvl .diff{font-size:11px;font-weight:900;border-radius:999px;padding:2px 8px;background:#2c2c35;color:#cfccc6}
+  .lvl .diff.d2{background:#4a3205;color:var(--yellow)} .lvl .diff.d3{background:#4a1215;color:#ff8f92}
+  .lvl p{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+  .lvl .goal{color:#cfccc6;font-weight:700}
+  .lvl .stars{color:var(--yellow);font-size:13px;letter-spacing:.1em}
+  /* Shop */
+  .shop-item{display:flex;gap:12px;align-items:center;background:#1a1a21;border:1px solid #34343f;border-radius:14px;padding:11px 12px;margin-bottom:8px;text-align:left}
+  .shop-item .emo{font-size:30px;width:44px;text-align:center;flex:none}
+  .shop-item .info{flex:1;min-width:0}
+  .shop-item b{font-size:14px;display:block}
+  .shop-item span{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:1px}
+  .shop-item .act{flex:none}
+  .buy-btn{border:0;border-radius:999px;background:var(--yellow);color:#111;font-weight:900;padding:0 14px;min-height:42px;cursor:pointer;font-size:13px;font-family:inherit}
+  .buy-btn:disabled{background:#2c2c35;color:var(--muted);cursor:not-allowed}
+  .buy-btn.owned{background:#233026;color:var(--green);border:1px solid #2f5138}
+  .buy-btn.equip{background:#23232c;color:var(--ink);border:1px solid #3a3a46}
+  /* Dex / achievements */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:left}
+  .death-item{background:#1a1a21;border:1px solid #34343f;border-radius:14px;padding:11px;min-height:88px}
+  .death-item.locked{opacity:.45;filter:grayscale(1)}
+  .death-item.unlocked{border-color:#5a2a2f;background:linear-gradient(180deg,#211418,#17171c)}
+  .death-item .emo{font-size:23px}
+  .death-item b{display:block;margin-top:3px;font-size:13px;line-height:1.3}
+  .death-item span{display:block;color:var(--muted);font-size:11px;line-height:1.45;margin-top:2px}
+  .death-item .badge{float:right;font-size:10px;font-weight:900;color:#111;background:var(--yellow);border-radius:999px;padding:2px 7px}
+  .ach{display:flex;gap:10px;align-items:center;background:#1a1a21;border:1px solid #34343f;border-radius:12px;padding:9px 12px;margin-bottom:7px;text-align:left}
+  .ach .emo{font-size:22px}
+  .ach b{font-size:13px;display:block}
+  .ach span{color:var(--muted);font-size:12px}
+  .ach.locked{opacity:.45;filter:grayscale(1)}
+  .ach .done{margin-left:auto;color:var(--green);font-weight:900;font-size:12px;flex:none}
+  .log{background:#0f0f13;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.7;color:#cfccc6;max-height:130px;overflow:auto;text-align:left}
+  .log b{color:var(--yellow)}
+  /* How */
+  .how-list{text-align:left}
+  .how-list div{background:#1a1a21;border:1px solid #34343f;border-radius:12px;padding:11px 13px;margin-bottom:8px}
+  .how-list b{display:block;margin-bottom:3px;font-size:14px}
+  .how-list p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+  /* Death certificate */
+  .cert{text-align:left;background:#f4ecd8;color:#1c1917;border-radius:12px;padding:16px 16px 14px;position:relative;overflow:hidden;margin:14px 0}
+  .cert:before{content:var(--cert-stamp,"死亡證");position:absolute;right:10px;top:10px;border:2px solid #c1121f;color:#c1121f;font-weight:900;padding:6px 8px;border-radius:6px;transform:rotate(10deg);font-size:13px;letter-spacing:.2em;opacity:.9}
+  .cert h3{margin:0 0 8px;font-size:13px;letter-spacing:.18em;color:#6b6257}
+  .cert .cause{font-size:22px;font-weight:900;line-height:1.25;padding-right:72px}
+  .cert dl{display:grid;grid-template-columns:64px 1fr;gap:4px 10px;margin:10px 0 0;font-size:13px;line-height:1.5}
+  .cert dt{color:#7a7264;font-weight:700}.cert dd{margin:0;font-weight:600}
+  /* Ad overlay */
+  .fake-ad{background:linear-gradient(135deg,#3a0d12,#17171c 55%);border:1px dashed #5a2a2f;border-radius:14px;padding:16px;text-align:left;margin:12px 0}
+  .fake-ad b{font-size:18px}
+  .progress{height:10px;background:#2a2a33;border-radius:999px;overflow:hidden;margin-top:12px}
+  .progress i{display:block;height:100%;width:0%;background:var(--yellow);transition:width .2s linear}
+  /* Win stars */
+  .win-stars{font-size:40px;letter-spacing:.15em;color:var(--yellow);margin:4px 0}
+  .win-stars .off{color:#33333d}
+  /* Controls — overlaid at the bottom inside the stage */
+  .controls{position:absolute;left:8px;right:8px;bottom:8px;z-index:7;display:grid;grid-template-columns:1fr 1fr auto 1fr;gap:8px;align-items:end;pointer-events:none}
+  .controls>*{pointer-events:auto}
+  .ctl{background:rgba(23,23,28,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);color:var(--ink);border-radius:14px;font-size:17px;font-weight:900;cursor:pointer;min-height:48px;user-select:none;-webkit-user-select:none;touch-action:none}
+  .ctl:active{background:rgba(42,42,51,.85)}
+  .ctl-mid{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2px 6px;background:transparent;border:0;color:rgba(242,240,233,.75);font-size:10.5px;line-height:1.45;gap:4px;text-shadow:0 1px 4px #000}
+  .skill-btn{background:rgba(36,26,61,.85);backdrop-filter:blur(6px);border:1px solid var(--purple);color:#e6dcff;border-radius:999px;font-weight:900;font-size:13px;padding:0 16px;min-height:40px;cursor:pointer;font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+  .skill-btn:disabled{opacity:.5;cursor:not-allowed}
+  .skill-btn[hidden]{display:none}
+  .kbd{background:#26262f;border:1px solid #3d3d4a;border-bottom-width:3px;border-radius:6px;padding:1px 7px;font-size:11px;color:#fff;font-weight:800}
+  .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));background:#fff;color:#111;padding:11px 16px;border-radius:999px;font-weight:900;font-size:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .warn{position:absolute;left:50%;top:118px;transform:translateX(-50%);z-index:8;background:var(--red);color:#fff;font-weight:900;padding:8px 13px;border-radius:999px;font-size:13px;box-shadow:0 10px 24px rgba(229,56,59,.4);display:none;white-space:nowrap}
+  .warn.show{display:block;animation:blink .5s steps(2) infinite}
+  @keyframes blink{50%{opacity:.55}}
+  @media (max-width:640px){
+    .wrap{padding:6px 6px 14px}
+    .hud-in{padding:6px 7px 12px}
+    .hud-main{gap:4px;min-height:30px}
+    .hud-chip{font-size:11.5px;padding:3px 7px;gap:3px}
+    #timeVal{min-width:46px} #scoreVal{min-width:24px} #coinVal{min-width:20px}
+    .hud-sub{display:none}
+    .hud-chip.mode{display:none}
+    .hud-btn{width:32px;height:32px;min-width:32px;min-height:32px;font-size:13px}
+    .hud-subrow{margin-top:4px;gap:4px;min-height:20px}
+    .hud-life{font-size:10.5px;max-width:58%;padding:2px 7px}
+    .hud-danger{display:none}
+    .hud-meta{font-size:10px}
+    .hud-meta .hide-m{display:none}
+    .goalbar{margin-top:4px;font-size:10.5px;padding:4px 8px;gap:6px}
+    .goalbar .fx{font-size:10px}
+    .warn{top:104px;font-size:12px}
+    .controls{left:6px;right:6px;bottom:6px;gap:6px}
+    .ctl{min-height:46px}
+    .grid{grid-template-columns:repeat(2,1fr)}
+    .lvl-grid{grid-template-columns:1fr}
+    .card{padding:18px 15px}
+    .card h1{font-size:31px}
+    .card p{font-size:14px}
+    .ctl-mid .hint{display:none}
+    .ctl{font-size:16px}
+    .controls{gap:8px}
+    .overlay{position:fixed;inset:0;z-index:60;overflow-y:auto;align-items:flex-start;padding:12px;padding-top:max(12px,env(safe-area-inset-top,0px))}
+    .overlay .card{margin:auto}
+    .cert .cause{font-size:19px}
+    .menu-utils button{font-size:13px}
+  }
+  .lang-label{font-size:12px;font-weight:800;color:var(--muted);margin:12px 0 6px}
+  .lang-row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .lang-row button{background:#1d1d25;border:1px solid #3a3a46;color:var(--ink);border-radius:999px;padding:0 13px;font-weight:800;font-size:13px;cursor:pointer;min-height:38px;font-family:inherit}
+  .lang-row button.on{border-color:var(--yellow);color:var(--yellow);background:#2a2210}
+  .credit-line{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6}
+  @media (prefers-reduced-motion:reduce){.warn{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- STAGE — 所有對局資訊已溶入畫面內置 HUD -->
+  <div class="stage" id="stage">
+    <div class="hud-in" id="hudIn" aria-label="遊戲狀態">
+      <div class="hud-main">
+        <span class="hud-chip" id="chipTime" title="苟活時間">⏱ <span class="hud-num" id="timeVal">0.0s</span></span>
+        <span class="hud-chip" id="chipScore" title="分數">★ <span class="hud-num" id="scoreVal">0</span></span>
+        <span class="hud-chip" id="chipCoin" title="錢包金幣（今局執到）">🪙 <span class="hud-num" id="coinVal">0</span><span class="hud-sub" id="runCoinVal"></span></span>
+        <span class="hud-chip mode" id="modePill">🏠 主頁</span>
+        <span class="hud-spacer"></span>
+        <button class="hud-btn" id="fsBtn" type="button" aria-label="進入全螢幕" title="進入全螢幕">⛶</button>
+        <button class="hud-btn" id="soundBtn" type="button" aria-label="音效開關" title="音效開關">🔊</button>
+        <button class="hud-btn" id="pauseBtn" type="button" aria-label="暫停" title="暫停">⏸</button>
+      </div>
+      <div class="goalbar" id="goalBar" hidden>
+        <span id="goalLabel">🎯</span>
+        <span class="track"><i id="goalFill"></i></span>
+        <span class="fx" id="fxLabel"></span>
+      </div>
+      <div class="hud-subrow">
+        <span class="hud-life" id="lifePill"><i></i><span id="lifeText">仲未死 — 好唔尋常</span></span>
+        <span class="hud-danger" id="dangerTag">天降橫禍準備中…</span>
+        <span class="hud-meta"><span class="hide-m"><span id="reviveLabel">✝ 復活 </span><b id="reviveInfo">1/1</b> · </span>☠ <b id="deathCountVal">0</b><span class="hide-m"><span id="dexLabel"> · 圖鑑 </span><b id="dexCount">0 / 22</b><span id="bestLabel"> · 最佳 </span><b id="bestVal">0.0s</b></span></span>
+      </div>
+    </div>
+    <div class="warn" id="warnBox">⚠ 命運突襲即將來臨 ⚠</div>
+    <canvas id="game" width="900" height="540" aria-label="遊戲畫面：左右移動避開天降橫禍，向上跳越過地下陷阱，執金幣"></canvas>
+
+    <!-- MAIN MENU -->
+    <div class="overlay" id="menuOverlay">
+      <div class="card">
+        <div class="skull">💀</div>
+        <h1 id="menuTitle">你今日<br><span>死咗未？</span></h1>
+        <div class="wallet-line"><span id="menuWalletPre">🪙 錢包：</span><span id="menuWallet">0</span><span id="menuWalletPost"> 金幣</span></div>
+        <p class="lang-label">🌐 語言 / Language</p>
+        <div class="lang-row" role="group" aria-label="Language">
+          <button type="button" data-lang="zh-Hant">繁體中文</button>
+          <button type="button" data-lang="zh-CN">简体中文</button>
+          <button type="button" data-lang="en">English</button>
+          <button type="button" data-lang="ja">日本語</button>
+          <button type="button" data-lang="ko">한국어</button>
+        </div>
+        <div class="seg" id="modeSeg" role="group" aria-label="模式選擇">
+          <button type="button" id="modeLevelBtn"><span id="modeLevelLabel">🗺 關卡模式</span><small id="modeLevelSub">8 關 · 每關有任務要求</small></button>
+          <button type="button" id="modeEndlessBtn" class="on"><span id="modeEndlessLabel">∞ 無盡模式</span><small id="modeEndlessSub">苟活到死為止</small></button>
+        </div>
+        <div class="diffrow" id="diffRow" role="group" aria-label="無盡難度">
+          <button type="button" data-diff="easy">😌 輕鬆</button>
+          <button type="button" data-diff="normal" class="on">😐 普通</button>
+          <button type="button" data-diff="hell">🔥 地獄 · 金幣×2</button>
+        </div>
+        <div class="btns" style="margin-top:12px">
+          <button class="btn btn-primary btn-big" id="startBtn" type="button">▶ 開始遊戲</button>
+        </div>
+        <button class="btn btn-ghost fs-menu-btn" id="fsMenuBtn" type="button">⛶ 進入全螢幕</button>
+        <div class="menu-utils">
+          <button type="button" id="shopBtn"><span id="shopBtnLabel">🛒 商店</span><small id="shopBtnSub">皮膚 · 技能 · 升級</small></button>
+          <button type="button" id="dexBtn"><span id="dexBtnLabel">☠ 圖鑑 · 成就</span><small id="dexHint">0 / 22 死法</small></button>
+          <button type="button" id="howBtn"><span id="howBtnLabel">❓ 玩法介紹</span><small id="howBtnSub">點玩 · 道具圖鑑</small></button>
+        </div>
+        <p class="small" id="menuSmall" style="margin-top:12px">一擊必殺 · 死法 22 種 · 睇廣告（模擬）可復活或金幣×2</p>
+        <p class="credit-line">在 Muse 協助下完成。 Completed with the help of Muse.</p>
+      </div>
+    </div>
+
+    <!-- LEVEL SELECT -->
+    <div class="overlay" id="levelOverlay" hidden>
+      <div class="card wide left">
+        <h2 id="levelTitle" style="text-align:center">🗺 關卡模式</h2>
+        <p class="small" id="levelIntro" style="text-align:center">每關有唔同任務：苟活夠鐘、執夠金幣 — 仲要應付追尾的士佬、半場突發事件同地下陷阱。過關有金幣獎勵，死咗就重嚟。</p>
+        <div class="lvl-grid" id="lvlGrid"></div>
+        <div class="btns"><button class="btn btn-ghost" data-back type="button">← 返主頁</button></div>
+      </div>
+    </div>
+
+    <!-- SHOP -->
+    <div class="overlay" id="shopOverlay" hidden>
+      <div class="card wide left">
+        <h2 id="shopTitle" style="text-align:center">🛒 倒霉蛋商店</h2>
+        <p style="text-align:center"><span class="wallet-line"><span id="shopWalletPre">🪙 錢包：</span><span id="shopWallet">0</span><span id="shopWalletPost"> 金幣</span></span></p>
+        <p class="small" id="shopIntro" style="text-align:center">金幣喺遊戲入面執（金幣🪙=1、星星⭐=3），過關仲有獎勵。買咗嘅嘢即刻生效，唔係裝飾嚟㗎。</p>
+        <div id="shopBody"></div>
+        <div class="btns"><button class="btn btn-ghost" data-back type="button">← 返主頁</button></div>
+      </div>
+    </div>
+
+    <!-- DEX + ACHIEVEMENTS -->
+    <div class="overlay" id="dexOverlay" hidden>
+      <div class="card wide left">
+        <h2 id="dexTitle" style="text-align:center">☠ 死法圖鑑 · 成就</h2>
+        <h3 class="sec"><span id="dexSecLabel">死法圖鑑 </span><span id="dexSub" style="color:var(--muted);font-size:12px"></span></h3>
+        <div class="grid" id="dexGrid"></div>
+        <h3 class="sec" id="achSec">🏆 成就</h3>
+        <div id="achList"></div>
+        <h3 class="sec" id="logSec">📜 死亡日誌</h3>
+        <div class="log" id="deathLog">暫時未死過。唔使急，好快㗎喇。</div>
+        <div class="btns"><button class="btn btn-ghost" data-back type="button">← 返主頁</button></div>
+      </div>
+    </div>
+
+    <!-- HOW TO PLAY -->
+    <div class="overlay" id="howOverlay" hidden>
+      <div class="card wide left">
+        <h2 id="howTitle" style="text-align:center">❓ 玩法介紹</h2>
+        <div class="how-list" id="howList">
+          <div><b>🎯 目標</b><p>你冇血條，一擊必殺。無盡模式：苟活愈耐愈高分。關卡模式：完成每關任務（苟活夠秒數／執夠金幣）先過到關。</p></div>
+          <div><b>🕹 操作</b><p>拖住畫面／← →／A D／手機左右掣移動；<b>向上跳</b>：Space／↑／W／手機「⬆ 跳起」掣／撳一下遊戲畫面。跳起可以越過地下陷阱（蕉皮、樂高、地刺、開咗蓋嘅坑渠），仲可以跳過貼地追尾嘅的士佬；但天降物喺空中照樣砸得死你，跳唔係無敵。落地先可以再跳，冇得浮空連跳。唔郁超過 6 秒會無聊死，唔好諗住企定定。</p></div>
+          <div><b>⬇ 天降道具（執到有着數）</b><p>🛡️ 護盾：擋一次致命傷 · 🧲 磁石：8 秒金幣自動吸埋嚟 · ⏳ 沙漏：5 秒全場慢動作 · ⭐ 星星：值 3 個金幣。</p></div>
+          <div><b>⬆ 地下嘢（有寶有陷阱）</b><p>💰 錢袋：+5 金幣 · 🍀 四葉草：即刻上護盾 · 🍌 蕉皮：跣死 · 🕳 坑渠蓋：開蓋嗰陣行過會跌落去 · ▲ 地刺：定時彈出，彈出嗰陣企上面會拮死。</p></div>
+          <div><b>🚕 追尾的士佬</b><p>佢會由畫面邊緣衝入嚟，沿住地下追住你尾。唔好停低、唔好走回頭路 — 俾佢追到即死。</p></div>
+          <div><b>🎲 半場突發事件</b><p>關卡去到一半（無盡每 40 秒）會隨機爆發：的士佬登場／天降加速／地陷連環／金幣雨。聽到警告聲就要醒定。</p></div>
+          <div><b>🛒 金幣點用</b><p>主頁入商店：買皮膚（黃金大亨仲有金幣加成）、技能（開局護盾、磁石體質、時停掣、續命丹、疾步）同升級（幸運值、命硬、無敵延長）。全部即買即生效。</p></div>
+          <div><b>📺 廣告（模擬）</b><p>死後可以睇 3 秒模擬獎勵廣告復活（每世有限次），或者將今世金幣×2。</p></div>
+        </div>
+        <p class="credit-line" style="text-align:center">在 Muse 協助下完成。 Completed with the help of Muse.</p>
+        <div class="btns"><button class="btn btn-ghost" data-back type="button">← 返主頁</button></div>
+      </div>
+    </div>
+
+    <!-- DEATH -->
+    <div class="overlay" id="deathOverlay" hidden>
+      <div class="card">
+        <div class="skull">⚰️</div>
+        <h2 id="deathTitle">💀</h2>
+        <div class="cert" role="status">
+          <h3><span id="certHeadPre">DEATH CERTIFICATE · </span><span id="certNo">001</span><span id="certHeadPost"></span></h3>
+          <div class="cause" id="certCause">—</div>
+          <dl>
+            <dt id="certSurvivedLabel">⏱</dt><dd id="certTime">—</dd>
+            <dt id="certLastLabel">💬</dt><dd id="certLast">—</dd>
+            <dt id="certCommentLabel">📝</dt><dd id="certComment">—</dd>
+          </dl>
+        </div>
+        <p class="small" id="dexHintLine"></p>
+        <div class="btns">
+          <button class="btn btn-yellow" id="reviveBtn" type="button">📺 …</button>
+          <button class="btn btn-primary" id="retryBtn" type="button">↻ …</button>
+          <button class="btn btn-ghost" id="doubleBtn" type="button">🪙 ×2 …</button>
+          <button class="btn btn-ghost" id="deathMenuBtn" type="button">🏠</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEVEL COMPLETE -->
+    <div class="overlay" id="winOverlay" hidden>
+      <div class="card">
+        <div class="skull">🎉</div>
+        <h2 id="winTitle">🎉</h2>
+        <div class="win-stars" id="winStars">★★★</div>
+        <p id="winInfo">🪙 +0</p>
+        <p class="small" id="winSub"></p>
+        <div class="btns">
+          <button class="btn btn-primary" id="nextLevelBtn" type="button">▶ …</button>
+          <button class="btn btn-ghost" id="replayBtn" type="button">↻ …</button>
+          <button class="btn btn-ghost" id="winMenuBtn" type="button">🏠</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AD -->
+    <div class="overlay" id="adOverlay" hidden>
+      <div class="card">
+        <p class="small" id="adLabel" style="letter-spacing:.15em;font-weight:900">REWARDED AD SLOT</p>
+        <div class="fake-ad">
+          <b id="adHeadline">🪦 …</b>
+          <p id="adBody">…</p>
+          <div class="progress"><i id="adBar"></i></div>
+          <p class="small" id="adCount">3s…</p>
+        </div>
+        <button class="btn btn-ghost" id="adSkipBtn" type="button" disabled>…</button>
+      </div>
+    </div>
+
+    <!-- PAUSE -->
+    <div class="overlay" id="pauseOverlay" hidden>
+      <div class="card">
+        <div class="skull">⏸</div>
+        <h2 id="pauseTitle">暫停緊 — 你暫時死唔去</h2>
+        <p id="pauseBody">放心，暫停唔會扣命。不過現實唔同，現實冇暫停掣。</p>
+        <p class="lang-label">🌐 語言 / Language</p>
+        <div class="lang-row" role="group" aria-label="Language">
+          <button type="button" data-lang="zh-Hant">繁體中文</button>
+          <button type="button" data-lang="zh-CN">简体中文</button>
+          <button type="button" data-lang="en">English</button>
+          <button type="button" data-lang="ja">日本語</button>
+          <button type="button" data-lang="ko">한국어</button>
+        </div>
+        <div class="btns">
+          <button class="btn btn-primary" id="resumeBtn" type="button">▶ 繼續苟活</button>
+          <button class="btn btn-ghost" id="pauseMenuBtn" type="button">🏠 返主頁</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLS — 畫面底部內側，半透明 -->
+    <div class="controls" id="controlsBar" aria-label="手機控制">
+      <button class="ctl" id="leftBtn" type="button" aria-label="向左">◀ 向左閃</button>
+      <button class="ctl" id="jumpBtn" type="button" aria-label="向上跳">⬆ 跳起</button>
+      <div class="ctl-mid">
+        <button class="skill-btn" id="skillBtn" type="button" hidden>⏳</button>
+        <span class="hint" id="hintText">鍵盤 <span class="kbd">←</span> <span class="kbd">→</span> 移動 · <span class="kbd">Space</span> 跳 · 亦可拖住主角／撳畫面跳</span>
+      </div>
+      <button class="ctl" id="rightBtn" type="button" aria-label="向右">向右閃 ▶</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var canvas=$("game"), ctx=canvas.getContext("2d");
+var W=900,H=540,GROUND=470;
+
+/* ================= Data ================= */
+var DEATHS=[
+ {id:"piano", emo:"🎹", name:"俾鋼琴砸扁", desc:"臨死仲要聽埋首安魂曲，好有儀式感。"},
+ {id:"pot", emo:"🪴", name:"俾花盆扑頭", desc:"天台種花嗰位，你出嚟認咗佢。"},
+ {id:"toilet", emo:"🚽", name:"天降馬桶", desc:"沖廁沖到一半，成個馬桶飛咗落街。"},
+ {id:"shark", emo:"🦈", name:"俾鯊魚咬死", desc:"陸地上都有鯊魚？呢個世界冇邏輯㗎。"},
+ {id:"meteor", emo:"☄️", name:"俾隕石命中", desc:"恐龍同你握手：歡迎加入絕種俱樂部。"},
+ {id:"brick", emo:"🧱", name:"俾磚頭砸死", desc:"裝修師傅手滑，你就咁交代咗。"},
+ {id:"bolt", emo:"⚡", name:"俾雷劈到燶", desc:"發誓嗰陣講大話，今次應驗咗。"},
+ {id:"alien", emo:"👽", name:"俾外星人劏咗", desc:"佢哋話只係做個小檢查，冇下次喇。"},
+ {id:"fridge", emo:"🧊", name:"俾雪櫃壓扁", desc:"入面啲隔夜餸都未食完，好唔抵。"},
+ {id:"pigeon", emo:"🕊️", name:"俾鴿群淹沒", desc:"餵鴿餵到出事，成個廣場都係證人。"},
+ {id:"phone", emo:"📱", name:"手機爆炸", desc:"叉電叉過夜，佢決定同你同歸於盡。"},
+ {id:"bomb", emo:"💣", name:"俾炸彈炸到飛起", desc:"個包裝寫住「驚喜」，冇呃你。"},
+ {id:"taxi", emo:"🚕", name:"俾的士佬追尾撞死", desc:"佢追咗你九條街，終於追到。車費另計。"},
+ {id:"banana", emo:"🍌", name:"踩蕉皮跣死", desc:"最經典嘅死法，漫畫都係咁畫。"},
+ {id:"manhole", emo:"🕳️", name:"跌落坑渠", desc:"渠蓋冇蓋好，你成個人唔見咗。"},
+ {id:"spikes", emo:"🔺", name:"俾地刺拮死", desc:"地下彈出嚟嗰下，你完全反應唔切。"},
+ {id:"water", emo:"💧", name:"飲水嗆死", desc:"連水都唔放過你，飲啖水啫，使唔使呀。"},
+ {id:"laugh", emo:"🤣", name:"笑到斷氣", desc:"最後嗰個笑話，真係好笑到致命。"},
+ {id:"sneeze", emo:"🤧", name:"打乞嗤打到往生", desc:"一個乞嗤，送走一條命，仲要冇紙巾。"},
+ {id:"shadow", emo:"👻", name:"俾自己影子嚇死", desc:"膽小到呢個地步，影子都睇唔起你。"},
+ {id:"lego", emo:"🧩", name:"踩樂高痛到往生", desc:"人類已知最痛嘅死法，沒有之一。"},
+ {id:"bored", emo:"🥱", name:"無聊死", desc:"企喺度乜都唔做，悶到靈魂出竅。"}
+];
+var deathById={}; DEATHS.forEach(function(d){deathById[d.id]=d});
+var HAZARDS=[
+ {death:"piano",emo:"🎹",size:44},{death:"pot",emo:"🪴",size:36},{death:"toilet",emo:"🚽",size:42},
+ {death:"shark",emo:"🦈",size:46},{death:"meteor",emo:"☄️",size:38},{death:"brick",emo:"🧱",size:36},
+ {death:"bolt",emo:"⚡",size:36},{death:"alien",emo:"👽",size:38},{death:"fridge",emo:"🧊",size:42},
+ {death:"pigeon",emo:"🕊️",size:36},{death:"phone",emo:"📱",size:34},{death:"bomb",emo:"💣",size:38}
+];
+var PICKUPS=[
+ {ptype:"shield",emo:"🛡️"},{ptype:"magnet",emo:"🧲"},{ptype:"slow",emo:"⏳"}
+];
+var SPONTANEOUS=["water","laugh","sneeze","shadow","lego"];
+var LAST_WORDS=["「我都未買保險…」","「早知今日，我就唔起身…」","「幫我 delete 個 browser history…」","「今次真係 GG…」","「我啲外賣仲未到…」","「下世我要做一嚿雲…」","「唔好用我個名嚟命名颱風…」","「記得幫我交租…」"];
+var COMMENTS=["死得好有創意，值得收藏。","呢種死法，保險公司都唔知點賠。","法醫笑咗，佢話未見過。","走得太急，連遺書都係錯別字。","隔籬鄰舍表示：好大聲。","呢一幕，值得重播三次。"];
+
+var LEVELS=[
+ {name:"新手墳場", diff:"易", dc:"d1", goal:{t:"survive",v:20}, cfg:{spawn:1,ground:1}, desc:"苟活 20 秒，感受下咩叫危險。"},
+ {name:"金幣學徒", diff:"易", dc:"d1", goal:{t:"coins",v:15}, cfg:{spawn:1,ground:1}, desc:"執夠 15 個金幣先算畢業（唔死住）。"},
+ {name:"半場驚魂", diff:"普通", dc:"d2", goal:{t:"survive",v:35}, cfg:{spawn:1.1,ground:1,halftime:true}, desc:"捱到半場會有突發事件，小心啲。"},
+ {name:"追尾的士佬", diff:"普通", dc:"d2", goal:{t:"survive",v:30}, cfg:{spawn:1.05,ground:1,chaserAt:0}, desc:"的士佬由開局追到你收工，唔好停低。"},
+ {name:"地下危機", diff:"難", dc:"d3", goal:{t:"survive",v:40}, cfg:{spawn:1.1,ground:2.2}, desc:"地下陷阱密到好似地雷陣，睇路呀。"},
+ {name:"天降派對", diff:"難", dc:"d3", goal:{t:"coins",v:30}, cfg:{spawn:1.45,ground:1.2}, desc:"天跌得勁多，金幣都多 — 賭唔賭？"},
+ {name:"雙面夾擊", diff:"地獄", dc:"d3", goal:{t:"survive",v:50}, cfg:{spawn:1.3,ground:1.6,chaserAt:12,halftime:true}, desc:"追尾＋半場事件＋陷阱，一次過嚟。"},
+ {name:"死神辦公室", diff:"地獄", dc:"d3", goal:{t:"survive",v:60}, cfg:{spawn:1.5,ground:2,chaserAt:6,halftime:true}, desc:"終極考驗：苟活 60 秒，你就係傳說。"}
+];
+var DIFFS={
+ easy:{name:"輕鬆",spawn:0.8,coinMul:1},
+ normal:{name:"普通",spawn:1,coinMul:1},
+ hell:{name:"地獄",spawn:1.4,coinMul:2}
+};
+var SKINS=[
+ {id:"default",emo:"🧍",name:"倒霉蛋（原味）",price:0,desc:"乜都冇，死得最快嗰種。"},
+ {id:"cool",emo:"🕶️",name:"型佬墨鏡",price:150,desc:"戴咗墨鏡，死都死得型啲。"},
+ {id:"pumpkin",emo:"🎃",name:"南瓜頭",price:200,desc:"萬聖節限定（其實年中無休）。"},
+ {id:"robot",emo:"🤖",name:"機械倒霉蛋",price:300,desc:"金屬頭殼，俾鋼琴砸落嚟…都係會扁。"},
+ {id:"gold",emo:"👑",name:"黃金大亨",price:500,desc:"全身金光閃閃，金幣價值 +1（真生效）。"}
+];
+var SKILLS=[
+ {id:"startshield",emo:"🛡️",name:"開局護盾",price:200,desc:"每一世開局自帶護盾，擋一次致命傷。"},
+ {id:"magnetbody",emo:"🧲",name:"磁石體質",price:250,desc:"金幣永遠慢慢吸向你，唔使行得咁辛苦。"},
+ {id:"timestop",emo:"⏳",name:"時停技能",price:300,desc:"解鎖技能掣：全場慢動作 3 秒，冷卻 15 秒。"},
+ {id:"doublelife",emo:"💊",name:"續命丹",price:400,desc:"每世可睇廣告復活 2 次（原本 1 次）。"},
+ {id:"swift",emo:"👟",name:"疾步如飛",price:150,desc:"移動速度 +12%，閃避都快人一步。"}
+];
+var UPGRADES=[
+ {id:"luck",emo:"🍀",name:"幸運值",max:3,prices:[100,200,350],desc:"每級：金幣價值 +1，執一蚊變兩蚊。"},
+ {id:"tough",emo:"🦴",name:"命硬",max:3,prices:[100,200,300],desc:"每級：隨機暴斃（飲水／笑死嗰啲）機率 -25%。"},
+ {id:"inv",emo:"✨",name:"無敵延長",max:3,prices:[80,160,300],desc:"每級：復活後無敵時間 +1 秒。"}
+];
+var ACHS=[
+ {id:"first",emo:"⚰️",name:"第一次死",desc:"死第一次 — 歡迎嚟到死亡世界",test:function(){return S.totalDeaths>=1}},
+ {id:"die10",emo:"🔁",name:"死慣手勢",desc:"累計死亡 10 次",test:function(){return S.totalDeaths>=10}},
+ {id:"die25",emo:"🏅",name:"死亡老手",desc:"累計死亡 25 次",test:function(){return S.totalDeaths>=25}},
+ {id:"dex5",emo:"📖",name:"圖鑑新手",desc:"解鎖 5 種死法",test:function(){return dexCount()>=5}},
+ {id:"dex11",emo:"📚",name:"半本圖鑑",desc:"解鎖 11 種死法",test:function(){return dexCount()>=11}},
+ {id:"dexall",emo:"🏆",name:"死法大滿貫",desc:"解鎖全部 22 種死法",test:function(){return dexCount()>=DEATHS.length}},
+ {id:"surv60",emo:"⏱",name:"長命一分鐘",desc:"單世苟活 60 秒",test:function(){return S.best>=60}},
+ {id:"rich100",emo:"💰",name:"小富翁",desc:"累計執到 100 金幣",test:function(){return S.lifetimeCoins>=100}},
+ {id:"rich500",emo:"🤑",name:"墳場富豪",desc:"累計執到 500 金幣",test:function(){return S.lifetimeCoins>=500}},
+ {id:"shield1",emo:"🛡️",name:"護盾救命",desc:"用護盾擋過一次致命傷",test:function(){return S.shieldSaves>=1}},
+ {id:"half1",emo:"🎲",name:"半場生還者",desc:"經歷半場突發事件之後再苟活 5 秒",test:function(){return S.halftimeSurvived>=1}},
+ {id:"chase15",emo:"🚕",name:"走甩的士佬",desc:"俾的士佬追住之下累計生還 15 秒",test:function(){return S.chaserTime>=15}},
+ {id:"lvl1",emo:"🗺",name:"第一關",desc:"完成任何一關",test:function(){return levelsDone()>=1}},
+ {id:"lvlall",emo:"👑",name:"通關傳說",desc:"完成全部 8 關",test:function(){return levelsDone()>=LEVELS.length}},
+ {id:"shop1",emo:"🛒",name:"第一次課金",desc:"喺商店買任何嘢（用執返嚟嘅金幣）",test:function(){return S.purchases>=1}}
+];
+
+
+/* ================= i18n — 繁體中文（預設）/ 简体中文 / English / 日本語 / 한국어 ================= */
+var LANGS=["zh-Hant","zh-CN","en","ja","ko"];
+function detectLang(){
+  try{
+    var saved=window.localStorage&&window.localStorage.getItem("dyd-lang");
+    if(saved&&LANGS.indexOf(saved)>=0)return saved;
+  }catch(e){}
+  var nav=((navigator.language||"")+"").toLowerCase();
+  if(nav.indexOf("zh-cn")===0||nav.indexOf("zh-sg")===0||nav.indexOf("zh-hans")===0)return "zh-CN";
+  if(nav.indexOf("zh")===0)return "zh-Hant";
+  if(nav.indexOf("ja")===0)return "ja";
+  if(nav.indexOf("ko")===0)return "ko";
+  if(nav.indexOf("en")===0)return "en";
+  return "zh-Hant";
+}
+var currentLang=detectLang();
+var T={
+"zh-Hant":{
+ docTitle:"你今日死咗未？— 死法研究所",hudState:"遊戲狀態",hudTime:"苟活時間",hudScore:"分數",hudCoin:"錢包金幣（今局執到）",
+ reviveLabel:"✝ 復活 ",dexLabel:" · 圖鑑 ",bestLabel:" · 最佳 ",warnDefault:"⚠ 命運突襲即將來臨 ⚠",
+ canvasLabel:"遊戲畫面：左右移動避開天降橫禍，向上跳越過地下陷阱，執金幣",controlsLabel:"手機控制",modeSegLabel:"模式選擇",diffSegLabel:"無盡難度",
+ menuTitle:"你今日<br><span>死咗未？</span>",walletPre:"🪙 錢包：",walletPost:" 金幣",
+ modeLevel:"🗺 關卡模式",modeLevelSub:"8 關 · 每關有任務要求",modeEndless:"∞ 無盡模式",modeEndlessSub:"苟活到死為止",
+ diffEasy:"😌 輕鬆",diffNormal:"😐 普通",diffHell:"🔥 地獄 · 金幣×2",startLevel:"🗺 揀關卡開始",startEndless:"▶ 開始苟活（無盡）",
+ fsEnter:"⛶ 進入全螢幕",fsExit:"✕ 退出全螢幕",fsEnterShort:"進入全螢幕",fsExitShort:"退出全螢幕",
+ shopBtn:"🛒 商店",shopBtnSub:"皮膚 · 技能 · 升級",dexBtn:"☠ 圖鑑 · 成就",howBtn:"❓ 玩法介紹",howBtnSub:"點玩 · 道具圖鑑",
+ menuSmall:"一擊必殺 · 死法 22 種 · 睇廣告（模擬）可復活或金幣×2",langLabel:"🌐 語言 / Language",
+ creditLocal:"在 Muse 協助下完成。",
+ levelTitle:"🗺 關卡模式",levelIntro:"每關有唔同任務：苟活夠鐘、執夠金幣 — 仲要應付追尾的士佬、半場突發事件同地下陷阱。過關有金幣獎勵，死咗就重嚟。",
+ backHome:"← 返主頁",shopTitle:"🛒 倒霉蛋商店",shopIntro:"金幣喺遊戲入面執（金幣🪙=1、星星⭐=3），過關仲有獎勵。買咗嘅嘢即刻生效，唔係裝飾嚟㗎。",
+ dexTitle:"☠ 死法圖鑑 · 成就",dexSec:"死法圖鑑 ",achSec:"🏆 成就",logSec:"📜 死亡日誌",logEmpty:"暫時未死過。唔使急，好快㗎喇。",
+ howTitle:"❓ 玩法介紹",
+ how:[["🎯 目標","你冇血條，一擊必殺。無盡模式：苟活愈耐愈高分。關卡模式：完成每關任務（苟活夠秒數／執夠金幣）先過到關。"],
+ ["🕹 操作","拖住畫面／← →／A D／手機左右掣移動；<b>向上跳</b>：Space／↑／W／手機「⬆ 跳起」掣／撳一下遊戲畫面。跳起可以越過地下陷阱（蕉皮、樂高、地刺、開咗蓋嘅坑渠），仲可以跳過貼地追尾嘅的士佬；但天降物喺空中照樣砸得死你，跳唔係無敵。落地先可以再跳，冇得浮空連跳。唔郁超過 6 秒會無聊死，唔好諗住企定定。"],
+ ["⬇ 天降道具（執到有着數）","🛡️ 護盾：擋一次致命傷 · 🧲 磁石：8 秒金幣自動吸埋嚟 · ⏳ 沙漏：5 秒全場慢動作 · ⭐ 星星：值 3 個金幣。"],
+ ["⬆ 地下嘢（有寶有陷阱）","💰 錢袋：+5 金幣 · 🍀 四葉草：即刻上護盾 · 🍌 蕉皮：跣死 · 🕳 坑渠蓋：開蓋嗰陣行過會跌落去 · ▲ 地刺：定時彈出，彈出嗰陣企上面會拮死。"],
+ ["🚕 追尾的士佬","佢會由畫面邊緣衝入嚟，沿住地下追住你尾。唔好停低、唔好走回頭路 — 俾佢追到即死。"],
+ ["🎲 半場突發事件","關卡去到一半（無盡每 40 秒）會隨機爆發：的士佬登場／天降加速／地陷連環／金幣雨。聽到警告聲就要醒定。"],
+ ["🛒 金幣點用","主頁入商店：買皮膚（黃金大亨仲有金幣加成）、技能（開局護盾、磁石體質、時停掣、續命丹、疾步）同升級（幸運值、命硬、無敵延長）。全部即買即生效。"],
+ ["📺 廣告（模擬）","死後可以睇 3 秒模擬獎勵廣告復活（每世有限次），或者將今世金幣×2。"]],
+ certStamp:"死亡證",certHeadPre:"DEATH CERTIFICATE · 第 ",certHeadPost:" 號",certSurvived:"苟活咗",certLast:"死前遺言",certComment:"評語",
+ doubleBtn:"金幣 ×2（睇廣告·模擬）",homeBtn:"🏠 返主頁",nextLevel:"▶ 下一關",replay:"↻ 重玩本關",
+ adLabel:"模擬獎勵廣告 · REWARDED AD SLOT",adHeadline:"🪦 九棺棺材鋪 · 年終大減價",
+ adBody:"買一送一 · 第二副半價 · 而家訂購送紙紮 iPhone 一部<br><span style=\"color:var(--muted);font-size:13px\">「你總有一日用得著。」— 店主陸九棺</span>",
+ pauseTitle:"暫停緊 — 你暫時死唔去",pauseBody:"放心，暫停唔會扣命。不過現實唔同，現實冇暫停掣。",resume:"▶ 繼續苟活",
+ leftBtn:"◀ 向左閃",jumpBtn:"⬆ 跳起",rightBtn:"向右閃 ▶",leftAria:"向左",jumpAria:"向上跳",rightAria:"向右",
+ hint:"鍵盤 <span class=\"kbd\">←</span> <span class=\"kbd\">→</span> 移動 · <span class=\"kbd\">Space</span> 跳 · 亦可拖住主角／撳畫面跳",
+ skillReady:"⏳ 時停！",skillCd:"⏳ 冷卻 {0}s",pauseAria:"暫停",soundAria:"音效開關",soundOn:"音效開",soundOff:"音效關",
+ home:"🏠 主頁",levelPill:"🗺 第 {0} 關 · {1}",endlessPill:"∞ 無盡 · {0}",
+ lifeChaser:"的士佬追緊你！唔好停！",life25:"你仲未死？天都睇唔順眼",life15:"危險喇…命運加速緊",lifeOk:"仲未死 — 好唔尋常",
+ lifeDead:"已死亡 — 等緊復活／投胎",lifeWon:"過關！你居然冇死",
+ goalSurvive:"🎯 苟活 {0} / {1} 秒",goalCoins:"🎯 金幣 {0} / {1}",goalEndless:"∞ 無盡模式 · 苟活 {0} 秒",
+ fxShield:"🛡️護盾",fxMagnet:"🧲磁石",fxSlow:"⏳慢動作",fxChaser:"🚕追尾中",
+ runCoins:"+{0} 今局",dexHint:"{0} / {1} 死法",dangerReady:"天降橫禍準備中…",
+ achUnlock:"🏆 成就解鎖：「{0}」",dexBadge:"已死過",dexLockedName:"未解鎖死法",dexLockedDesc:"繼續苟活（同送死）嚟解鎖。",
+ dexAll:"— 🏆 全圖鑑達成！你已經死勻晒所有方法。",dexCollected:"— 已收集 {0} / {1}",achDone:"✔ 達成",
+ logLine:"☠ 第 {0} 次 — <b>{1}</b> · 苟活 {2} 秒 · {3}",
+ levelCard:"第 {0} 關 · {1}",goalSurviveTxt:"苟活 {0} 秒",goalCoinsTxt:"執夠 {0} 個金幣",rewardCoins:"獎勵 {0} 金幣",
+ lvlLocked:"🔒 未解鎖（完成上一關先）",lvlDone:" 已完成",lvlTodo:"未完成",
+ shopSkins:"🎨 皮膚（換樣，黃金大亨有金幣加成）",shopSkills:"⚡ 技能（買一次，永久生效）",shopUpg:"⬆ 升級（每級都真係有用）",
+ wearing:"✔ 著緊",equip:"換上",owned:"✔ 已擁有",maxLv:"✔ 滿級 Lv.{0}",curLv:"{0}（現 Lv.{1}）",
+ toastEquip:"🎨 換咗新皮膚！",toastBuySkin:"🎨 買咗皮膚「{0}」，即刻著上身！",toastBuySkill:"⚡ 學咗技能「{0}」，下一世即刻生效！",toastUpg:"⬆ 「{0}」升到 Lv.{1}！",
+ groundBanana:"地下多咗塊蕉皮…小心",groundManhole:"前面有個坑渠蓋…佢會開蓋㗎",groundSpikes:"地下有地刺，定時彈出嚟…",
+ chaserSpawn:"🚕 的士佬追尾嚟喇！唔好停！",halfCoinRain:"🎉 半場突發：金幣雨！",halfEvent:"⚠ 半場突發事件！",
+ dangerBurst:"命運突襲！成排跌落嚟！",groundChain:"地陷連環！睇路呀",rainAccel:"☔ 天降加速 9 秒！",
+ shieldSave:"🛡️ 護盾擋咗一劫！",
+ certTime:"{0} 秒 — {1}",certT5:"連外賣都未送到",certT15:"短過一首歌",certT30:"算係長命喇（喺呢隻遊戲入面）",certT60:"奇蹟級長壽，全場震驚",
+ deathNew:"你死咗。仲要係新死法！",deathFail:"任務失敗 — 你死咗。",deathAgain:"你又死咗。",
+ dexNewLine:"✦ 已解鎖新死法「{0}」— 圖鑑喺主頁「圖鑑·成就」度。",
+ dexOldLine:"呢種死法你死過喇 — 試下其他死法吖。今世執到 {0} 金幣。",
+ retryLevel:"↻ 重試本關",retryAgain:"↻ 投胎再嚟",
+ reviveUsedUp:"📺 今世復活次數已用晒（{0}/{0}）",reviveBtn:"📺 睇廣告復活（模擬）仲有 {0} 次",
+ winTitle:"第 {0} 關「{1}」過關！",winInfo:"獎勵金幣 +{0}{1} · 今關執到 {2} 金幣",winFirst:"（首次通關）",winHalf:"（重玩獎勵減半）",
+ winNoRevive:"冇用復活，勁！",winUsedRevive:"用咗 {0} 次復活 — 下次試下唔死過關攞多粒星。",
+ winNext:" 下一關「{0}」已解鎖。",winAll:" 你已經通晒全關，墳場之王！",
+ adWait:"等陣…",adCountInit:"廣告剩餘 3 秒…睇完先有獎，唔好走開（走開都冇用）",
+ adCount:"廣告剩餘 {0} 秒…睇完先有獎",adDone:"廣告播完！獎勵到手（今次係模擬，冇真錢㗎）",adClaim:"✔ 領獎並繼續",
+ toastRevive:"✝ 復活！無敵 {0} 秒 — 好好珍惜",toastDouble:"🪙 金幣 ×2！額外 +{0} 入錢包",
+ startLevelToast:"第 {0} 關：{1} — {2}",startSurvive:"苟活 {0} 秒！",startCoins:"執夠 {0} 個金幣！",
+ startEndlessToast:"無盡模式（{0}）— 祝你好運 🪦",
+ fsUnsupported:"呢個瀏覽器唔支援全螢幕，照常玩就得 👍",fsDenied:"瀏覽器拒絕咗全螢幕，照常玩就得 👍",fsFailed:"開唔到全螢幕，照常玩就得 👍",
+ timestop:"⏳ 時停！慢動作 3 秒",closeCall:"好彩，差啲…",
+ pickupShield:"🛡️ 上咗護盾！",pickupMagnet:"🧲 磁石 8 秒！",pickupSlow:"⏳ 慢動作 5 秒！",
+ bagCoins:"💰 錢袋 +{0} 金幣",cloverShield:"🍀 四葉草：護盾上身！",chaserLabel:"追尾！",objective:"🎯 目標",deathTitlePh:"你死咗。",dexHintPh:"已解鎖新死法！",winTitlePh:"過關！你居然冇死",winInfoPh:"獎勵金幣 +0"
+},
+"zh-CN":{
+ docTitle:"你今天死了吗？— 死法研究所",hudState:"游戏状态",hudTime:"苟活时间",hudScore:"分数",hudCoin:"钱包金币（本局捡到）",
+ reviveLabel:"✝ 复活 ",dexLabel:" · 图鉴 ",bestLabel:" · 最佳 ",warnDefault:"⚠ 命运突袭即将来临 ⚠",
+ canvasLabel:"游戏画面：左右移动避开天降横祸，向上跳越过地下陷阱，捡金币",controlsLabel:"手机控制",modeSegLabel:"模式选择",diffSegLabel:"无尽难度",
+ menuTitle:"你今天<br><span>死了吗？</span>",walletPre:"🪙 钱包：",walletPost:" 金币",
+ modeLevel:"🗺 关卡模式",modeLevelSub:"8 关 · 每关有任务要求",modeEndless:"∞ 无尽模式",modeEndlessSub:"苟活到死为止",
+ diffEasy:"😌 轻松",diffNormal:"😐 普通",diffHell:"🔥 地狱 · 金币×2",startLevel:"🗺 选关卡开始",startEndless:"▶ 开始苟活（无尽）",
+ fsEnter:"⛶ 进入全屏",fsExit:"✕ 退出全屏",fsEnterShort:"进入全屏",fsExitShort:"退出全屏",
+ shopBtn:"🛒 商店",shopBtnSub:"皮肤 · 技能 · 升级",dexBtn:"☠ 图鉴 · 成就",howBtn:"❓ 玩法介绍",howBtnSub:"怎么玩 · 道具图鉴",
+ menuSmall:"一击必杀 · 死法 22 种 · 看广告（模拟）可复活或金币×2",langLabel:"🌐 语言 / Language",
+ creditLocal:"在 Muse 协助下完成。",
+ levelTitle:"🗺 关卡模式",levelIntro:"每关任务不同：苟活够秒数、捡够金币 — 还要应付追尾的出租车司机、半场突发事件和地下陷阱。过关有金币奖励，死了就重来。",
+ backHome:"← 返回主页",shopTitle:"🛒 倒霉蛋商店",shopIntro:"金币在游戏里捡（金币🪙=1、星星⭐=3），过关还有奖励。买了的东西立刻生效，不是装饰。",
+ dexTitle:"☠ 死法图鉴 · 成就",dexSec:"死法图鉴 ",achSec:"🏆 成就",logSec:"📜 死亡日志",logEmpty:"暂时还没死过。别急，很快的。",
+ howTitle:"❓ 玩法介绍",
+ how:[["🎯 目标","你没有血条，一击必杀。无尽模式：活得越久分越高。关卡模式：完成每关任务（苟活够秒数／捡够金币）才能过关。"],
+ ["🕹 操作","拖住画面／← →／A D／手机左右键移动；<b>向上跳</b>：Space／↑／W／手机「⬆ 跳起」键／点一下游戏画面。跳起来可以越过地下陷阱（香蕉皮、乐高、地刺、开着盖的下水道），还能跳过贴地追尾的出租车司机；但天降物在空中照样能砸死你，跳不是无敌。落地后才能再跳，不能浮空连跳。超过 6 秒不动会无聊死，别想站着不动。"],
+ ["⬇ 天降道具（捡到有好处）","🛡️ 护盾：挡一次致命伤 · 🧲 磁石：8 秒金币自动吸过来 · ⏳ 沙漏：5 秒全场慢动作 · ⭐ 星星：值 3 个金币。"],
+ ["⬆ 地下东西（有宝有陷阱）","💰 钱袋：+5 金币 · 🍀 四叶草：立刻上护盾 · 🍌 香蕉皮：滑死 · 🕳 下水道盖：开盖时走过会掉下去 · ▲ 地刺：定时弹出，弹出时站在上面会被扎死。"],
+ ["🚕 追尾的出租车司机","他会从画面边缘冲进来，沿着地面追着你跑。别停下、别走回头路 — 被他追到即死。"],
+ ["🎲 半场突发事件","关卡进行到一半（无尽每 40 秒）会随机爆发：出租车司机登场／天降加速／地陷连环／金币雨。听到警告声就要打起精神。"],
+ ["🛒 金币怎么用","主页进商店：买皮肤（黄金大亨还有金币加成）、技能（开局护盾、磁石体质、时停键、续命丹、疾步）和升级（幸运值、命硬、无敌延长）。全部即买即生效。"],
+ ["📺 广告（模拟）","死后可以看 3 秒模拟奖励广告复活（每世有限次），或者把本世金币×2。"]],
+ certStamp:"死亡证",certHeadPre:"DEATH CERTIFICATE · 第 ",certHeadPost:" 号",certSurvived:"苟活了",certLast:"临终遗言",certComment:"评语",
+ doubleBtn:"金币 ×2（看广告·模拟）",homeBtn:"🏠 返回主页",nextLevel:"▶ 下一关",replay:"↻ 重玩本关",
+ adLabel:"模拟奖励广告 · REWARDED AD SLOT",adHeadline:"🪦 九棺棺材铺 · 年终大减价",
+ adBody:"买一送一 · 第二副半价 · 现在订购送纸扎 iPhone 一部<br><span style=\"color:var(--muted);font-size:13px\">「你总有一天用得上。」— 店主陆九棺</span>",
+ pauseTitle:"暂停中 — 你暂时死不了",pauseBody:"放心，暂停不会扣命。不过现实不同，现实没有暂停键。",resume:"▶ 继续苟活",
+ leftBtn:"◀ 向左闪",jumpBtn:"⬆ 跳起",rightBtn:"向右闪 ▶",leftAria:"向左",jumpAria:"向上跳",rightAria:"向右",
+ hint:"键盘 <span class=\"kbd\">←</span> <span class=\"kbd\">→</span> 移动 · <span class=\"kbd\">Space</span> 跳 · 也可拖住主角／点画面跳",
+ skillReady:"⏳ 时停！",skillCd:"⏳ 冷却 {0}s",pauseAria:"暂停",soundAria:"音效开关",soundOn:"音效开",soundOff:"音效关",
+ home:"🏠 主页",levelPill:"🗺 第 {0} 关 · {1}",endlessPill:"∞ 无尽 · {0}",
+ lifeChaser:"出租车司机在追你！别停！",life25:"你还没死？老天都看不下去了",life15:"危险了…命运在加速",lifeOk:"还没死 — 很不寻常",
+ lifeDead:"已死亡 — 等待复活／投胎",lifeWon:"过关！你居然没死",
+ goalSurvive:"🎯 苟活 {0} / {1} 秒",goalCoins:"🎯 金币 {0} / {1}",goalEndless:"∞ 无尽模式 · 苟活 {0} 秒",
+ fxShield:"🛡️护盾",fxMagnet:"🧲磁石",fxSlow:"⏳慢动作",fxChaser:"🚕追尾中",
+ runCoins:"+{0} 本局",dexHint:"{0} / {1} 死法",dangerReady:"天降横祸准备中…",
+ achUnlock:"🏆 成就解锁：「{0}」",dexBadge:"死过了",dexLockedName:"未解锁死法",dexLockedDesc:"继续苟活（和送死）来解锁。",
+ dexAll:"— 🏆 全图鉴达成！你已经死遍了所有方法。",dexCollected:"— 已收集 {0} / {1}",achDone:"✔ 达成",
+ logLine:"☠ 第 {0} 次 — <b>{1}</b> · 苟活 {2} 秒 · {3}",
+ levelCard:"第 {0} 关 · {1}",goalSurviveTxt:"苟活 {0} 秒",goalCoinsTxt:"捡够 {0} 个金币",rewardCoins:"奖励 {0} 金币",
+ lvlLocked:"🔒 未解锁（先完成上一关）",lvlDone:" 已完成",lvlTodo:"未完成",
+ shopSkins:"🎨 皮肤（换装，黄金大亨有金币加成）",shopSkills:"⚡ 技能（买一次，永久生效）",shopUpg:"⬆ 升级（每级都真的有用）",
+ wearing:"✔ 穿着中",equip:"换上",owned:"✔ 已拥有",maxLv:"✔ 满级 Lv.{0}",curLv:"{0}（现 Lv.{1}）",
+ toastEquip:"🎨 换了新皮肤！",toastBuySkin:"🎨 买了皮肤「{0}」，立刻穿上！",toastBuySkill:"⚡ 学了技能「{0}」，下一世立刻生效！",toastUpg:"⬆ 「{0}」升到 Lv.{1}！",
+ groundBanana:"地上多了块香蕉皮…小心",groundManhole:"前面有个下水道盖…它会开盖的",groundSpikes:"地上有地刺，定时弹出来…",
+ chaserSpawn:"🚕 出租车司机追尾来了！别停！",halfCoinRain:"🎉 半场突发：金币雨！",halfEvent:"⚠ 半场突发事件！",
+ dangerBurst:"命运突袭！成排掉下来！",groundChain:"地陷连环！看路啊",rainAccel:"☔ 天降加速 9 秒！",
+ shieldSave:"🛡️ 护盾挡了一劫！",
+ certTime:"{0} 秒 — {1}",certT5:"连外卖都还没送到",certT15:"比一首歌还短",certT30:"算长命了（在这款游戏里）",certT60:"奇迹级长寿，全场震惊",
+ deathNew:"你死了。还是新死法！",deathFail:"任务失败 — 你死了。",deathAgain:"你又死了。",
+ dexNewLine:"✦ 已解锁新死法「{0}」— 图鉴在主页「图鉴·成就」里。",
+ dexOldLine:"这种死法你死过了 — 试试其他死法吧。本世捡到 {0} 金币。",
+ retryLevel:"↻ 重试本关",retryAgain:"↻ 投胎再来",
+ reviveUsedUp:"📺 本世复活次数已用完（{0}/{0}）",reviveBtn:"📺 看广告复活（模拟）还剩 {0} 次",
+ winTitle:"第 {0} 关「{1}」过关！",winInfo:"奖励金币 +{0}{1} · 本关捡到 {2} 金币",winFirst:"（首次通关）",winHalf:"（重玩奖励减半）",
+ winNoRevive:"没用复活，厉害！",winUsedRevive:"用了 {0} 次复活 — 下次试试不死过关多拿一颗星。",
+ winNext:" 下一关「{0}」已解锁。",winAll:" 你已经通了全部关卡，坟场之王！",
+ adWait:"等一下…",adCountInit:"广告剩余 3 秒…看完才有奖励，别走开（走开也没用）",
+ adCount:"广告剩余 {0} 秒…看完才有奖励",adDone:"广告播完！奖励到手（这次是模拟，没有真钱）",adClaim:"✔ 领奖并继续",
+ toastRevive:"✝ 复活！无敌 {0} 秒 — 好好珍惜",toastDouble:"🪙 金币 ×2！额外 +{0} 入钱包",
+ startLevelToast:"第 {0} 关：{1} — {2}",startSurvive:"苟活 {0} 秒！",startCoins:"捡够 {0} 个金币！",
+ startEndlessToast:"无尽模式（{0}）— 祝你好运 🪦",
+ fsUnsupported:"这个浏览器不支持全屏，照常玩就好 👍",fsDenied:"浏览器拒绝了全屏，照常玩就好 👍",fsFailed:"开不了全屏，照常玩就好 👍",
+ timestop:"⏳ 时停！慢动作 3 秒",closeCall:"好险，差一点…",
+ pickupShield:"🛡️ 上了护盾！",pickupMagnet:"🧲 磁石 8 秒！",pickupSlow:"⏳ 慢动作 5 秒！",
+ bagCoins:"💰 钱袋 +{0} 金币",cloverShield:"🍀 四叶草：护盾上身！",chaserLabel:"追尾！",objective:"🎯 目标",deathTitlePh:"你死了。",dexHintPh:"已解锁新死法！",winTitlePh:"过关！你居然没死",winInfoPh:"奖励金币 +0"
+},
+"en":{
+ docTitle:"Are You Dead Yet? — Institute of Fatalities",hudState:"Game status",hudTime:"Survival time",hudScore:"Score",hudCoin:"Wallet coins (collected this run)",
+ reviveLabel:"✝ Revives ",dexLabel:" · Dex ",bestLabel:" · Best ",warnDefault:"⚠ Fate ambush incoming ⚠",
+ canvasLabel:"Game screen: move left and right to dodge falling doom, jump over ground traps, collect coins",controlsLabel:"Touch controls",modeSegLabel:"Mode select",diffSegLabel:"Endless difficulty",
+ menuTitle:"Are You<br><span>Dead Yet?</span>",walletPre:"🪙 Wallet: ",walletPost:" coins",
+ modeLevel:"🗺 Levels",modeLevelSub:"8 levels · each with a mission",modeEndless:"∞ Endless",modeEndlessSub:"Survive until you don't",
+ diffEasy:"😌 Easy",diffNormal:"😐 Normal",diffHell:"🔥 Hell · Coins×2",startLevel:"🗺 Choose a level",startEndless:"▶ Start surviving (Endless)",
+ fsEnter:"⛶ Enter fullscreen",fsExit:"✕ Exit fullscreen",fsEnterShort:"Enter fullscreen",fsExitShort:"Exit fullscreen",
+ shopBtn:"🛒 Shop",shopBtnSub:"Skins · Skills · Upgrades",dexBtn:"☠ Death Dex · Trophies",howBtn:"❓ How to play",howBtnSub:"Rules · Item guide",
+ menuSmall:"One hit kills · 22 ways to die · Watch an ad (simulated) to revive or double coins",langLabel:"🌐 Language",
+ creditLocal:"",
+ levelTitle:"🗺 Level Mode",levelIntro:"Every level has a mission: survive long enough or grab enough coins — while dodging a tailgating taxi driver, halftime chaos and ground traps. Clear a level for coin rewards. Die, and it's back to square one.",
+ backHome:"← Back to menu",shopTitle:"🛒 The Unlucky Shop",shopIntro:"Coins are picked up in-game (🪙=1, ⭐=3) and awarded for clearing levels. Everything you buy works immediately — none of it is just decoration.",
+ dexTitle:"☠ Death Dex · Achievements",dexSec:"Death Dex ",achSec:"🏆 Achievements",logSec:"📜 Death Log",logEmpty:"You haven't died yet. Don't worry, it won't take long.",
+ howTitle:"❓ How to Play",
+ how:[["🎯 Goal","You have no health bar — one hit kills. Endless: the longer you survive, the higher your score. Levels: complete each mission (survive X seconds / collect X coins) to clear it."],
+ ["🕹 Controls","Drag on screen / ← → / A D / on-screen buttons to move; <b>jump</b> with Space / ↑ / W / the ⬆ Jump button / tapping the game screen. Jumping clears ground traps (banana peels, LEGO, spikes, open manholes) and even the tailgating taxi — but falling objects can still flatten you mid-air. Jumping is not invincibility. You must land before jumping again. Stand still for over 6 seconds and you'll die of boredom."],
+ ["⬇ Falling pickups (good stuff)","🛡️ Shield: blocks one fatal hit · 🧲 Magnet: coins fly to you for 8s · ⏳ Hourglass: 5s of slow motion · ⭐ Star: worth 3 coins."],
+ ["⬆ Ground stuff (treasure & traps)","💰 Money bag: +5 coins · 🍀 Clover: instant shield · 🍌 Banana peel: slip and die · 🕳 Manhole: fall in when it's open · ▲ Spikes: pop up on a timer — don't be standing there."],
+ ["🚕 The tailgating taxi driver","He charges in from the edge of the screen and chases you along the ground. Don't stop, don't double back — if he catches you, you're roadkill."],
+ ["🎲 Halftime chaos","Halfway through a level (every 40s in Endless) something random erupts: taxi attack / falling-object frenzy / trap chain / coin rain. When you hear the warning, wake up."],
+ ["🛒 Spending coins","Open the shop from the menu: skins (the Golden Tycoon boosts coin value), skills (starting shield, magnet body, time-stop, extra revive, swift feet) and upgrades (luck, toughness, longer invincibility). All effective immediately."],
+ ["📺 Ads (simulated)","After dying, watch a 3-second simulated rewarded ad to revive (limited per life) or double this life's coins."]],
+ certStamp:"DECEASED",certHeadPre:"DEATH CERTIFICATE · No. ",certHeadPost:"",certSurvived:"Survived",certLast:"Last words",certComment:"Coroner's note",
+ doubleBtn:"Coins ×2 (watch ad · simulated)",homeBtn:"🏠 Back to menu",nextLevel:"▶ Next level",replay:"↻ Replay level",
+ adLabel:"SIMULATED REWARDED AD · REWARDED AD SLOT",adHeadline:"🪦 Nine Coffins Funeral Home · Year-End Sale",
+ adBody:"Buy one get one free · Second coffin half price · Order now and get a free paper iPhone for the afterlife<br><span style=\"color:var(--muted);font-size:13px\">\"You'll need one eventually.\" — Lu Jiu-Guan, owner</span>",
+ pauseTitle:"Paused — temporarily unkillable",pauseBody:"Relax, pausing costs no lives. Real life, sadly, has no pause button.",resume:"▶ Keep surviving",
+ leftBtn:"◀ Dodge left",jumpBtn:"⬆ Jump",rightBtn:"Dodge right ▶",leftAria:"Move left",jumpAria:"Jump",rightAria:"Move right",
+ hint:"Keyboard <span class=\"kbd\">←</span> <span class=\"kbd\">→</span> move · <span class=\"kbd\">Space</span> jump · or drag / tap the screen",
+ skillReady:"⏳ Time stop!",skillCd:"⏳ Cooldown {0}s",pauseAria:"Pause",soundAria:"Sound on/off",soundOn:"Sound on",soundOff:"Sound off",
+ home:"🏠 Menu",levelPill:"🗺 Lv {0} · {1}",endlessPill:"∞ Endless · {0}",
+ lifeChaser:"The taxi is on your tail! Don't stop!",life25:"Still alive? Even fate is annoyed",life15:"Danger… fate is speeding up",lifeOk:"Still alive — highly unusual",
+ lifeDead:"Dead — awaiting revival / rebirth",lifeWon:"Level clear! You actually lived",
+ goalSurvive:"🎯 Survive {0} / {1}s",goalCoins:"🎯 Coins {0} / {1}",goalEndless:"∞ Endless · survived {0}s",
+ fxShield:"🛡️Shield",fxMagnet:"🧲Magnet",fxSlow:"⏳Slow-mo",fxChaser:"🚕Chased!",
+ runCoins:"+{0} this run",dexHint:"{0} / {1} deaths",dangerReady:"Doom is warming up…",
+ achUnlock:"🏆 Achievement unlocked: \"{0}\"",dexBadge:"Died this way",dexLockedName:"Undiscovered death",dexLockedDesc:"Keep surviving (and dying) to unlock.",
+ dexAll:"— 🏆 Full dex complete! You've died every possible way.",dexCollected:"— Collected {0} / {1}",achDone:"✔ Done",
+ logLine:"☠ Death #{0} — <b>{1}</b> · survived {2}s · {3}",
+ levelCard:"Level {0} · {1}",goalSurviveTxt:"Survive {0} seconds",goalCoinsTxt:"Collect {0} coins",rewardCoins:"Reward {0} coins",
+ lvlLocked:"🔒 Locked (clear the previous level)",lvlDone:" Cleared",lvlTodo:"Not cleared",
+ shopSkins:"🎨 Skins (Golden Tycoon boosts coin value)",shopSkills:"⚡ Skills (buy once, forever yours)",shopUpg:"⬆ Upgrades (every level actually helps)",
+ wearing:"✔ Wearing",equip:"Equip",owned:"✔ Owned",maxLv:"✔ Max Lv.{0}",curLv:"{0} (now Lv.{1})",
+ toastEquip:"🎨 New skin equipped!",toastBuySkin:"🎨 Bought skin \"{0}\" — wearing it now!",toastBuySkill:"⚡ Learned skill \"{0}\" — active from your next life!",toastUpg:"⬆ \"{0}\" upgraded to Lv.{1}!",
+ groundBanana:"A banana peel appeared… careful",groundManhole:"Manhole ahead… it opens, you know",groundSpikes:"Spikes in the ground — they pop up…",
+ chaserSpawn:"🚕 The taxi driver is tailgating you! Don't stop!",halfCoinRain:"🎉 Halftime chaos: coin rain!",halfEvent:"⚠ Halftime chaos event!",
+ dangerBurst:"Fate ambush! It's raining doom!",groundChain:"Trap chain! Watch your step",rainAccel:"☔ Falling-object frenzy for 9s!",
+ shieldSave:"🛡️ The shield saved your life!",
+ certTime:"{0}s — {1}",certT5:"the takeaway hadn't even arrived",certT15:"shorter than one song",certT30:"practically long-lived (for this game)",certT60:"miracle-grade longevity, the crowd is stunned",
+ deathNew:"You're dead. And it's a brand-new way to die!",deathFail:"Mission failed — you're dead.",deathAgain:"You died. Again.",
+ dexNewLine:"✦ New death unlocked: \"{0}\" — find it in the Death Dex on the menu.",
+ dexOldLine:"You've died this way before — try another. This life earned {0} coins.",
+ retryLevel:"↻ Retry level",retryAgain:"↻ Reincarnate and retry",
+ reviveUsedUp:"📺 No revives left this life ({0}/{0})",reviveBtn:"📺 Watch ad to revive (simulated) · {0} left",
+ winTitle:"Level {0} \"{1}\" cleared!",winInfo:"Reward +{0} coins{1} · collected {2} coins this level",winFirst:" (first clear)",winHalf:" (replay reward halved)",
+ winNoRevive:"No revives used — impressive!",winUsedRevive:"Used {0} revive(s) — try clearing without dying for another star.",
+ winNext:" Next level \"{0}\" unlocked.",winAll:" You've cleared every level — ruler of the graveyard!",
+ adWait:"Wait for it…",adCountInit:"Ad ends in 3s… watch to the end for your reward (leaving won't help)",
+ adCount:"Ad ends in {0}s… watch to the end for your reward",adDone:"Ad finished! Reward earned (simulated — no real money involved)",adClaim:"✔ Claim reward & continue",
+ toastRevive:"✝ Revived! Invincible for {0}s — make it count",toastDouble:"🪙 Coins ×2! Extra +{0} in your wallet",
+ startLevelToast:"Level {0}: {1} — {2}",startSurvive:"Survive {0} seconds!",startCoins:"Collect {0} coins!",
+ startEndlessToast:"Endless mode ({0}) — good luck 🪦",
+ fsUnsupported:"This browser doesn't support fullscreen — just keep playing 👍",fsDenied:"The browser refused fullscreen — just keep playing 👍",fsFailed:"Couldn't enter fullscreen — just keep playing 👍",
+ timestop:"⏳ Time stop! Slow motion for 3s",closeCall:"Phew, that was close…",
+ pickupShield:"🛡️ Shield up!",pickupMagnet:"🧲 Magnet for 8s!",pickupSlow:"⏳ Slow motion for 5s!",
+ bagCoins:"💰 Money bag +{0} coins",cloverShield:"🍀 Clover: shield equipped!",chaserLabel:"Tailgating!",objective:"🎯 Objective",deathTitlePh:"You're dead.",dexHintPh:"New way to die unlocked!",winTitlePh:"Level cleared! You actually survived",winInfoPh:"Reward +0 coins"
+},
+"ja":{
+ docTitle:"今日、もう死んだ？— 死に方研究所",hudState:"ゲーム状態",hudTime:"生存時間",hudScore:"スコア",hudCoin:"所持コイン（今回拾った分）",
+ reviveLabel:"✝ 復活 ",dexLabel:" · 図鑑 ",bestLabel:" · ベスト ",warnDefault:"⚠ 運命の奇襲が迫る ⚠",
+ canvasLabel:"ゲーム画面：左右に動いて落下物を避け、ジャンプで地面の罠を越え、コインを集めよう",controlsLabel:"タッチ操作",modeSegLabel:"モード選択",diffSegLabel:"エンドレス難易度",
+ menuTitle:"今日、<br><span>もう死んだ？</span>",walletPre:"🪙 財布：",walletPost:" コイン",
+ modeLevel:"🗺 ステージ",modeLevelSub:"全8ステージ · 各ミッションあり",modeEndless:"∞ エンドレス",modeEndlessSub:"死ぬまで生き延びろ",
+ diffEasy:"😌 らくらく",diffNormal:"😐 ふつう",diffHell:"🔥 地獄 · コイン×2",startLevel:"🗺 ステージを選ぶ",startEndless:"▶ 生存開始（エンドレス）",
+ fsEnter:"⛶ フルスクリーン",fsExit:"✕ フルスクリーン終了",fsEnterShort:"フルスクリーン",fsExitShort:"フルスクリーン終了",
+ shopBtn:"🛒 ショップ",shopBtnSub:"スキン · スキル · 強化",dexBtn:"☠ 死に方図鑑 · 実績",howBtn:"❓ 遊び方",howBtnSub:"ルール · アイテム図鑑",
+ menuSmall:"一撃必殺 · 死に方22種 · 広告（シミュレーション）で復活／コイン×2",langLabel:"🌐 言語 / Language",
+ creditLocal:"Muse の助けを借りて完成しました。",
+ levelTitle:"🗺 ステージモード",levelIntro:"各ステージにミッションあり：一定時間生き延びる／コインを集める。追尾タクシー運転手、ハーフタイムの騒動、地面の罠にも注意。クリアでコイン報酬、死んだらやり直し。",
+ backHome:"← メニューへ",shopTitle:"🛒 不運な人のショップ",shopIntro:"コインはゲーム内で拾う（🪙=1、⭐=3）か、ステージクリアで獲得。買ったものは即座に効果あり、ただの飾りじゃない。",
+ dexTitle:"☠ 死に方図鑑 · 実績",dexSec:"死に方図鑑 ",achSec:"🏆 実績",logSec:"📜 死亡日誌",logEmpty:"まだ死んでいない。心配しなくても、すぐだから。",
+ howTitle:"❓ 遊び方",
+ how:[["🎯 目標","体力ゲージなし、一撃必殺。エンドレス：長く生きるほど高スコア。ステージ：ミッション（○秒生存／コイン○枚）を達成すればクリア。"],
+ ["🕹 操作","画面ドラッグ／← →／A D／画面ボタンで移動。<b>ジャンプ</b>は Space／↑／W／⬆ジャンプボタン／画面タップ。ジャンプで地面の罠（バナナの皮、LEGO、トゲ、開いたマンホール）も追尾タクシーも飛び越えられる。でも落下物は空中でも当たる。ジャンプは無敵じゃない。着地するまで再ジャンプ不可。6秒以上止まると退屈で死ぬ。"],
+ ["⬇ 落ちてくるアイテム（お得）","🛡️ シールド：致命傷を1回防ぐ · 🧲 マグネット：8秒間コインが吸い寄せられる · ⏳ 砂時計：5秒間スローモーション · ⭐ 星：コイン3枚分。"],
+ ["⬆ 地面のもの（宝と罠）","💰 金袋：コイン+5 · 🍀 四つ葉：即シールド · 🍌 バナナの皮：滑って死ぬ · 🕳 マンホール：開いている時に落ちる · ▲ トゲ：定時で飛び出す。立っていたら刺さる。"],
+ ["🚕 追尾タクシー運転手","画面の端から突っ込んできて、地面を追いかけてくる。止まるな、引き返すな。捕まったら即死。"],
+ ["🎲 ハーフタイムの騒動","ステージ中盤（エンドレスでは40秒ごと）にランダム発生：タクシー登場／落下加速／罠連鎖／コインの雨。警告音がしたら目を覚ませ。"],
+ ["🛒 コインの使い道","メニューからショップへ：スキン（黄金の大富豪はコイン価値アップ）、スキル（開幕シールド、マグネット体質、タイムストップ、復活追加、疾風の足）、強化（幸運、頑丈、無敵延長）。全部即効果あり。"],
+ ["📺 広告（シミュレーション）","死後、3秒のシミュレーション報酬広告で復活（1生につき回数制限あり）か、その生のコイン×2。"]],
+ certStamp:"死亡",certHeadPre:"DEATH CERTIFICATE · 第",certHeadPost:"号",certSurvived:"生存時間",certLast:"遺言",certComment:"検死官コメント",
+ doubleBtn:"コイン ×2（広告を見る・シミュレーション）",homeBtn:"🏠 メニューへ",nextLevel:"▶ 次のステージ",replay:"↻ このステージを再挑戦",
+ adLabel:"シミュレーション報酬広告 · REWARDED AD SLOT",adHeadline:"🪦 九棺棺桶店 · 年末大セール",
+ adBody:"1つ買えば1つ無料 · 2つ目は半額 · 今注文すると紙製iPhone（あの世用）進呈<br><span style=\"color:var(--muted);font-size:13px\">「いつか必ず必要になります。」— 店主・陸九棺</span>",
+ pauseTitle:"一時停止中 — 今は死ねない",pauseBody:"安心して、一時停止で命は減らない。現実には一時停止ボタンがないけどね。",resume:"▶ 生存を続ける",
+ leftBtn:"◀ 左へ避ける",jumpBtn:"⬆ ジャンプ",rightBtn:"右へ避ける ▶",leftAria:"左へ移動",jumpAria:"ジャンプ",rightAria:"右へ移動",
+ hint:"キーボード <span class=\"kbd\">←</span> <span class=\"kbd\">→</span> 移動 · <span class=\"kbd\">Space</span> ジャンプ · ドラッグ／タップでも可",
+ skillReady:"⏳ タイムストップ！",skillCd:"⏳ クールダウン {0}s",pauseAria:"一時停止",soundAria:"サウンド切替",soundOn:"サウンドON",soundOff:"サウンドOFF",
+ home:"🏠 メニュー",levelPill:"🗺 ステージ{0} · {1}",endlessPill:"∞ エンドレス · {0}",
+ lifeChaser:"タクシーが追ってる！止まるな！",life25:"まだ生きてる？運命も呆れてる",life15:"危険…運命が加速してる",lifeOk:"まだ死んでない — 異常事態",
+ lifeDead:"死亡 — 復活／転生待ち",lifeWon:"クリア！まさか生きてるとは",
+ goalSurvive:"🎯 生存 {0} / {1}秒",goalCoins:"🎯 コイン {0} / {1}",goalEndless:"∞ エンドレス · 生存 {0}秒",
+ fxShield:"🛡️シールド",fxMagnet:"🧲マグネット",fxSlow:"⏳スロー",fxChaser:"🚕追尾中",
+ runCoins:"+{0} 今回",dexHint:"{0} / {1} の死に方",dangerReady:"天災の準備中…",
+ achUnlock:"🏆 実績解除：「{0}」",dexBadge:"この死に方済み",dexLockedName:"未発見の死に方",dexLockedDesc:"生き延びて（そして死んで）解放しよう。",
+ dexAll:"— 🏆 図鑑コンプリート！全ての死に方を制覇。",dexCollected:"— 収集 {0} / {1}",achDone:"✔ 達成",
+ logLine:"☠ {0}回目の死 — <b>{1}</b> · 生存 {2}秒 · {3}",
+ levelCard:"ステージ{0} · {1}",goalSurviveTxt:"{0}秒生き延びる",goalCoinsTxt:"コインを{0}枚集める",rewardCoins:"報酬 {0} コイン",
+ lvlLocked:"🔒 未解放（前のステージをクリア）",lvlDone:" クリア済み",lvlTodo:"未クリア",
+ shopSkins:"🎨 スキン（黄金の大富豪はコイン価値アップ）",shopSkills:"⚡ スキル（1回買えば永久）",shopUpg:"⬆ 強化（どのレベルも本当に効く）",
+ wearing:"✔ 着用中",equip:"着替える",owned:"✔ 所有済み",maxLv:"✔ 最大 Lv.{0}",curLv:"{0}（現在 Lv.{1}）",
+ toastEquip:"🎨 新しいスキンに着替えた！",toastBuySkin:"🎨 スキン「{0}」を購入 — すぐ着用！",toastBuySkill:"⚡ スキル「{0}」を習得 — 次の生から有効！",toastUpg:"⬆ 「{0}」が Lv.{1} に！",
+ groundBanana:"地面にバナナの皮が…注意",groundManhole:"前方にマンホール…開くよ",groundSpikes:"地面にトゲ、定時で飛び出す…",
+ chaserSpawn:"🚕 タクシーが追尾してきた！止まるな！",halfCoinRain:"🎉 ハーフタイム騒動：コインの雨！",halfEvent:"⚠ ハーフタイム騒動！",
+ dangerBurst:"運命の奇襲！降り注ぐぞ！",groundChain:"罠の連鎖！足元注意",rainAccel:"☔ 落下加速 9秒！",
+ shieldSave:"🛡️ シールドが命を救った！",
+ certTime:"{0}秒 — {1}",certT5:"出前すら届いていない",certT15:"曲1つより短い",certT30:"長生きな方（このゲームでは）",certT60:"奇跡級の長寿、観客騒然",
+ deathNew:"死んだ。しかも新しい死に方！",deathFail:"ミッション失敗 — 死んだ。",deathAgain:"また死んだ。",
+ dexNewLine:"✦ 新しい死に方「{0}」を解放 — メニューの図鑑で確認。",
+ dexOldLine:"この死に方は経験済み — 別の死に方を試そう。この生でコイン{0}枚獲得。",
+ retryLevel:"↻ ステージ再挑戦",retryAgain:"↻ 転生して再挑戦",
+ reviveUsedUp:"📺 この生の復活は使い切った（{0}/{0}）",reviveBtn:"📺 広告で復活（シミュレーション）残り{0}回",
+ winTitle:"ステージ{0}「{1}」クリア！",winInfo:"報酬コイン +{0}{1} · このステージで{2}枚獲得",winFirst:"（初クリア）",winHalf:"（再挑戦報酬は半分）",
+ winNoRevive:"復活なし、すごい！",winUsedRevive:"復活を{0}回使用 — 死なずにクリアすれば星が増える。",
+ winNext:" 次のステージ「{0}」解放。",winAll:" 全ステージ制覇 — 墓場の王！",
+ adWait:"待って…",adCountInit:"広告残り3秒…最後まで見れば報酬（逃げても無駄）",
+ adCount:"広告残り{0}秒…最後まで見れば報酬",adDone:"広告終了！報酬ゲット（シミュレーションなので実金なし）",adClaim:"✔ 報酬を受け取って続ける",
+ toastRevive:"✝ 復活！{0}秒間無敵 — 大切に",toastDouble:"🪙 コイン×2！追加 +{0} が財布へ",
+ startLevelToast:"ステージ{0}：{1} — {2}",startSurvive:"{0}秒生き延びろ！",startCoins:"コインを{0}枚集めろ！",
+ startEndlessToast:"エンドレスモード（{0}）— 幸運を 🪦",
+ fsUnsupported:"このブラウザはフルスクリーン非対応 — そのまま遊んで 👍",fsDenied:"ブラウザにフルスクリーンを拒否された — そのまま遊んで 👍",fsFailed:"フルスクリーンにできない — そのまま遊んで 👍",
+ timestop:"⏳ タイムストップ！3秒スローモーション",closeCall:"危なかった…",
+ pickupShield:"🛡️ シールド装着！",pickupMagnet:"🧲 マグネット8秒！",pickupSlow:"⏳ スローモーション5秒！",
+ bagCoins:"💰 金袋 +{0} コイン",cloverShield:"🍀 四つ葉：シールド装着！",chaserLabel:"追尾中！",objective:"🎯 目標",deathTitlePh:"死んだ。",dexHintPh:"新しい死に方を解放！",winTitlePh:"クリア！まさか死ななかった",winInfoPh:"報酬コイン +0"
+},
+"ko":{
+ docTitle:"오늘, 벌써 죽었어? — 죽음 연구소",hudState:"게임 상태",hudTime:"생존 시간",hudScore:"점수",hudCoin:"지갑 코인 (이번 판 획득)",
+ reviveLabel:"✝ 부활 ",dexLabel:" · 도감 ",bestLabel:" · 최고 ",warnDefault:"⚠ 운명의 기습이 다가온다 ⚠",
+ canvasLabel:"게임 화면: 좌우로 움직여 떨어지는 재앙을 피하고, 점프로 지면 함정을 넘고, 코인을 모으세요",controlsLabel:"터치 조작",modeSegLabel:"모드 선택",diffSegLabel:"무한 난이도",
+ menuTitle:"오늘,<br><span>벌써 죽었어?</span>",walletPre:"🪙 지갑: ",walletPost:" 코인",
+ modeLevel:"🗺 스테이지",modeLevelSub:"8개 스테이지 · 각 미션 있음",modeEndless:"∞ 무한 모드",modeEndlessSub:"죽을 때까지 살아남기",
+ diffEasy:"😌 쉬움",diffNormal:"😐 보통",diffHell:"🔥 지옥 · 코인×2",startLevel:"🗺 스테이지 선택",startEndless:"▶ 생존 시작 (무한)",
+ fsEnter:"⛶ 전체화면",fsExit:"✕ 전체화면 종료",fsEnterShort:"전체화면",fsExitShort:"전체화면 종료",
+ shopBtn:"🛒 상점",shopBtnSub:"스킨 · 스킬 · 업그레이드",dexBtn:"☠ 죽음 도감 · 업적",howBtn:"❓ 플레이 방법",howBtnSub:"규칙 · 아이템 도감",
+ menuSmall:"한 방에 즉사 · 죽음 22종 · 광고(시뮬레이션)로 부활/코인×2",langLabel:"🌐 언어 / Language",
+ creditLocal:"Muse의 도움으로 완성했습니다.",
+ levelTitle:"🗺 스테이지 모드",levelIntro:"각 스테이지마다 미션이 다릅니다: 오래 버티기, 코인 모으기 — 여기에 추격 택시 기사, 하프타임 돌발 사건, 지면 함정까지. 클리어하면 코인 보상, 죽으면 처음부터.",
+ backHome:"← 메뉴로",shopTitle:"🛒 불운한 자의 상점",shopIntro:"코인은 게임에서 줍거나(🪙=1, ⭐=3) 스테이지 클리어로 얻습니다. 산 물건은 즉시 효과가 있습니다 — 장식이 아니에요.",
+ dexTitle:"☠ 죽음 도감 · 업적",dexSec:"죽음 도감 ",achSec:"🏆 업적",logSec:"📜 사망 일지",logEmpty:"아직 죽지 않았네요. 걱정 마세요, 금방입니다.",
+ howTitle:"❓ 플레이 방법",
+ how:[["🎯 목표","체력바가 없습니다 — 한 방에 즉사. 무한 모드: 오래 살수록 고득점. 스테이지: 미션(○초 생존/코인 ○개)을 완수해야 클리어."],
+ ["🕹 조작","화면 드래그/← →/A D/화면 버튼으로 이동. <b>점프</b>는 Space/↑/W/⬆ 점프 버튼/화면 탭. 점프로 지면 함정(바나나 껍질, 레고, 가시, 열린 맨홀)과 추격 택시를 넘을 수 있습니다. 하지만 떨어지는 물건은 공중에서도 맞습니다. 점프는 무적이 아닙니다. 착지해야 다시 점프 가능. 6초 넘게 가만히 있으면 지루해서 죽습니다."],
+ ["⬇ 떨어지는 아이템 (좋은 것)","🛡️ 실드: 치명타 1회 방어 · 🧲 자석: 8초간 코인이 끌려옴 · ⏳ 모래시계: 5초 슬로모션 · ⭐ 별: 코인 3개 가치."],
+ ["⬆ 지면의 것들 (보물과 함정)","💰 돈주머니: 코인 +5 · 🍀 네잎클로버: 즉시 실드 · 🍌 바나나 껍질: 미끄러져 사망 · 🕳 맨홀: 열렸을 때 빠짐 · ▲ 가시: 주기적으로 솟아오름 — 그 위에 서 있지 마세요."],
+ ["🚕 추격 택시 기사","화면 가장자리에서 돌진해 지면을 따라 쫓아옵니다. 멈추지 말고, 되돌아가지 마세요 — 잡히면 즉사."],
+ ["🎲 하프타임 돌발 사건","스테이지 중간(무한 모드는 40초마다) 무작위 발생: 택시 등장/낙하 가속/함정 연쇄/코인 비. 경고음이 들리면 정신 차리세요."],
+ ["🛒 코인 쓰는 법","메뉴에서 상점으로: 스킨(황금 거물은 코인 가치 상승), 스킬(시작 실드, 자석 체질, 타임 스톱, 부활 추가, 빠른 발), 업그레이드(행운, 튼튼함, 무적 연장). 전부 즉시 적용."],
+ ["📺 광고 (시뮬레이션)","죽은 뒤 3초 시뮬레이션 보상 광고로 부활(한 생당 횟수 제한)하거나 이번 생 코인×2."]],
+ certStamp:"사망",certHeadPre:"DEATH CERTIFICATE · 제",certHeadPost:"호",certSurvived:"생존 시간",certLast:"유언",certComment:"검시관 코멘트",
+ doubleBtn:"코인 ×2 (광고 보기·시뮬레이션)",homeBtn:"🏠 메뉴로",nextLevel:"▶ 다음 스테이지",replay:"↻ 이 스테이지 다시",
+ adLabel:"시뮬레이션 보상 광고 · REWARDED AD SLOT",adHeadline:"🪦 구관 관 상점 · 연말 대세일",
+ adBody:"하나 사면 하나 공짜 · 두 번째 관 반값 · 지금 주문하면 종이 iPhone(저승용) 증정<br><span style=\"color:var(--muted);font-size:13px\">「언젠가 꼭 필요하실 겁니다.」— 주인 육구관</span>",
+ pauseTitle:"일시정지 중 — 지금은 죽을 수 없음",pauseBody:"안심하세요, 일시정지는 목숨을 깎지 않습니다. 현실에는 일시정지 버튼이 없지만요.",resume:"▶ 계속 살아남기",
+ leftBtn:"◀ 왼쪽으로 피하기",jumpBtn:"⬆ 점프",rightBtn:"오른쪽으로 피하기 ▶",leftAria:"왼쪽 이동",jumpAria:"점프",rightAria:"오른쪽 이동",
+ hint:"키보드 <span class=\"kbd\">←</span> <span class=\"kbd\">→</span> 이동 · <span class=\"kbd\">Space</span> 점프 · 드래그/탭도 가능",
+ skillReady:"⏳ 타임 스톱!",skillCd:"⏳ 쿨다운 {0}s",pauseAria:"일시정지",soundAria:"사운드 켜기/끄기",soundOn:"사운드 켜짐",soundOff:"사운드 꺼짐",
+ home:"🏠 메뉴",levelPill:"🗺 스테이지 {0} · {1}",endlessPill:"∞ 무한 · {0}",
+ lifeChaser:"택시가 쫓아온다! 멈추지 마!",life25:"아직 살아 있어? 운명도 어이없어한다",life15:"위험해… 운명이 가속 중",lifeOk:"아직 안 죽음 — 매우 이례적",
+ lifeDead:"사망 — 부활/환생 대기 중",lifeWon:"클리어! 설마 살아 있다니",
+ goalSurvive:"🎯 생존 {0} / {1}초",goalCoins:"🎯 코인 {0} / {1}",goalEndless:"∞ 무한 모드 · 생존 {0}초",
+ fxShield:"🛡️실드",fxMagnet:"🧲자석",fxSlow:"⏳슬로모션",fxChaser:"🚕추격 중",
+ runCoins:"+{0} 이번 판",dexHint:"{0} / {1} 죽음",dangerReady:"재앙이 준비 중…",
+ achUnlock:"🏆 업적 달성: 「{0}」",dexBadge:"이렇게 죽어봄",dexLockedName:"미발견 죽음",dexLockedDesc:"계속 살아남고(그리고 죽으며) 해금하세요.",
+ dexAll:"— 🏆 도감 완성! 모든 죽음을 경험했습니다.",dexCollected:"— 수집 {0} / {1}",achDone:"✔ 달성",
+ logLine:"☠ {0}번째 죽음 — <b>{1}</b> · 생존 {2}초 · {3}",
+ levelCard:"스테이지 {0} · {1}",goalSurviveTxt:"{0}초 버티기",goalCoinsTxt:"코인 {0}개 모으기",rewardCoins:"보상 {0} 코인",
+ lvlLocked:"🔒 잠김 (이전 스테이지 클리어)",lvlDone:" 클리어 완료",lvlTodo:"미클리어",
+ shopSkins:"🎨 스킨 (황금 거물은 코인 가치 상승)",shopSkills:"⚡ 스킬 (한 번 사면 영구)",shopUpg:"⬆ 업그레이드 (모든 레벨이 실제로 도움)",
+ wearing:"✔ 착용 중",equip:"갈아입기",owned:"✔ 보유 중",maxLv:"✔ 최대 Lv.{0}",curLv:"{0} (현재 Lv.{1})",
+ toastEquip:"🎨 새 스킨으로 갈아입었다!",toastBuySkin:"🎨 스킨 「{0}」 구매 — 바로 착용!",toastBuySkill:"⚡ 스킬 「{0}」 습득 — 다음 생부터 적용!",toastUpg:"⬆ 「{0}」 Lv.{1} 달성!",
+ groundBanana:"바닥에 바나나 껍질이… 조심",groundManhole:"앞에 맨홀… 열립니다",groundSpikes:"바닥에 가시, 주기적으로 솟아오름…",
+ chaserSpawn:"🚕 택시 기사가 추격해온다! 멈추지 마!",halfCoinRain:"🎉 하프타임 돌발: 코인 비!",halfEvent:"⚠ 하프타임 돌발 사건!",
+ dangerBurst:"운명의 기습! 쏟아진다!",groundChain:"함정 연쇄! 발밑 조심",rainAccel:"☔ 낙하 가속 9초!",
+ shieldSave:"🛡️ 실드가 목숨을 구했다!",
+ certTime:"{0}초 — {1}",certT5:"배달도 아직 안 왔다",certT15:"노래 한 곡보다 짧다",certT30:"장수한 편 (이 게임에서는)",certT60:"기적급 장수, 관중 경악",
+ deathNew:"죽었다. 그것도 새로운 죽음으로!",deathFail:"미션 실패 — 죽었다.",deathAgain:"또 죽었다.",
+ dexNewLine:"✦ 새 죽음 「{0}」 해금 — 메뉴의 도감에서 확인.",
+ dexOldLine:"이 죽음은 이미 경험했다 — 다른 죽음을 시도해 보자. 이번 생 코인 {0}개 획득.",
+ retryLevel:"↻ 스테이지 재도전",retryAgain:"↻ 환생해서 재도전",
+ reviveUsedUp:"📺 이번 생 부활 소진 ({0}/{0})",reviveBtn:"📺 광고 보고 부활 (시뮬레이션) {0}회 남음",
+ winTitle:"스테이지 {0} 「{1}」 클리어!",winInfo:"보상 코인 +{0}{1} · 이번 스테이지 코인 {2}개 획득",winFirst:" (첫 클리어)",winHalf:" (재도전 보상 절반)",
+ winNoRevive:"부활 없이 클리어, 대단해!",winUsedRevive:"부활 {0}회 사용 — 죽지 않고 클리어하면 별 추가.",
+ winNext:" 다음 스테이지 「{0}」 해금.",winAll:" 전 스테이지 제패 — 묘지의 왕!",
+ adWait:"잠시만…",adCountInit:"광고 3초 남음… 끝까지 봐야 보상 (도망쳐도 소용없음)",
+ adCount:"광고 {0}초 남음… 끝까지 봐야 보상",adDone:"광고 종료! 보상 획득 (시뮬레이션이라 실제 돈 없음)",adClaim:"✔ 보상 받고 계속",
+ toastRevive:"✝ 부활! {0}초 무적 — 소중히 쓰자",toastDouble:"🪙 코인 ×2! 추가 +{0} 지갑으로",
+ startLevelToast:"스테이지 {0}: {1} — {2}",startSurvive:"{0}초 버텨라!",startCoins:"코인 {0}개 모아라!",
+ startEndlessToast:"무한 모드 ({0}) — 행운을 빈다 🪦",
+ fsUnsupported:"이 브라우저는 전체화면 미지원 — 그냥 계속 플레이 👍",fsDenied:"브라우저가 전체화면을 거부 — 그냥 계속 플레이 👍",fsFailed:"전체화면 불가 — 그냥 계속 플레이 👍",
+ timestop:"⏳ 타임 스톱! 3초 슬로모션",closeCall:"휴, 아슬아슬했다…",
+ pickupShield:"🛡️ 실드 장착!",pickupMagnet:"🧲 자석 8초!",pickupSlow:"⏳ 슬로모션 5초!",
+ bagCoins:"💰 돈주머니 +{0} 코인",cloverShield:"🍀 네잎클로버: 실드 장착!",chaserLabel:"추격 중!",objective:"🎯 목표",deathTitlePh:"죽었다.",dexHintPh:"새로운 죽음 해금!",winTitlePh:"클리어! 정말 안 죽었다",winInfoPh:"보상 코인 +0"
+}
+};
+function t(k){ var d=T[currentLang]||T["zh-Hant"]; return d[k]!==undefined?d[k]:(T["zh-Hant"][k]!==undefined?T["zh-Hant"][k]:k); }
+function tf(k){ var s=t(k); for(var i=1;i<arguments.length;i++)s=s.split("{"+(i-1)+"}").join(arguments[i]); return s; }
+
+/* Data translations: [name, desc] (levels add diff label). zh-Hant uses the original data. */
+var DEATH_T={
+"zh-CN":{piano:["被钢琴砸扁","临死还要听完一首安魂曲，很有仪式感。"],pot:["被花盆砸头","天台种花的那位，你出来认了吧。"],toilet:["天降马桶","冲厕冲到一半，整个马桶飞下了街。"],shark:["被鲨鱼咬死","陆地上也有鲨鱼？这个世界没逻辑的。"],meteor:["被陨石命中","恐龙跟你握手：欢迎加入灭绝俱乐部。"],brick:["被砖头砸死","装修师傅手滑，你就这么交代了。"],bolt:["被雷劈焦","发誓时说大话，这次应验了。"],alien:["被外星人解剖","他们说只是做个小检查，没有下次了。"],fridge:["被冰箱压扁","里面的隔夜菜还没吃完，好不值。"],pigeon:["被鸽群淹没","喂鸽子喂出事，整个广场都是证人。"],phone:["手机爆炸","充电充过夜，它决定跟你同归于尽。"],bomb:["被炸弹炸飞","包装上写着「惊喜」，没骗你。"],taxi:["被出租车司机追尾撞死","他追了你九条街，终于追到了。车费另计。"],banana:["踩香蕉皮滑死","最经典的死法，漫画都是这么画的。"],manhole:["掉进下水道","井盖没盖好，你整个人不见了。"],spikes:["被地刺扎死","地下弹出来那一下，你完全反应不过来。"],water:["喝水呛死","连水都不放过你，喝口水而已，至于吗。"],laugh:["笑到断气","最后那个笑话，真的好笑到致命。"],sneeze:["打喷嚏打到往生","一个喷嚏，送走一条命，还没有纸巾。"],shadow:["被自己的影子吓死","胆小到这个地步，影子都看不起你。"],lego:["踩乐高痛到往生","人类已知最痛的死法，没有之一。"],bored:["无聊死","站在那里什么都不做，闷到灵魂出窍。"]},
+"en":{piano:["Flattened by a piano","You even got a requiem on the way out. Very ceremonial."],pot:["Flowerpot to the head","Whoever grows plants on that rooftop — step forward."],toilet:["Death by falling toilet","Mid-flush, the entire toilet took flight."],shark:["Eaten by a shark","A shark? On land? This world has no logic."],meteor:["Direct meteor hit","The dinosaurs shake your hand: welcome to the extinction club."],brick:["Brick to the skull","The renovation worker's hand slipped. So did your life."],bolt:["Struck by lightning","You swore an oath you didn't mean. It noticed."],alien:["Dissected by aliens","They said it was just a small check-up. There is no next time."],fridge:["Crushed by a fridge","The leftovers inside never got eaten. What a waste."],pigeon:["Swallowed by pigeons","Feeding pigeons went wrong. The whole plaza witnessed it."],phone:["Phone explosion","Charged overnight, it chose mutual destruction."],bomb:["Blown up by a bomb","The package said \"surprise\". It did not lie."],taxi:["Rear-ended by the taxi driver","He chased you nine blocks. Fare not included."],banana:["Slipped on a banana peel","The most classic death of all. Cartoons warned you."],manhole:["Fell down a manhole","The cover wasn't on properly. Neither were you, briefly."],spikes:["Impaled on ground spikes","They popped up faster than your reflexes."],water:["Choked on water","Even water has it in for you. It was one sip."],laugh:["Laughed to death","That last joke was genuinely, fatally funny."],sneeze:["Sneezed into the afterlife","One sneeze, one life, zero tissues."],shadow:["Scared to death by your own shadow","So cowardly that even your shadow looks down on you."],lego:["Stepped on LEGO, died of pain","The most painful death known to humanity. No contest."],bored:["Died of boredom","Standing there doing nothing until your soul clocked out."]},
+"ja":{piano:["ピアノに潰された","最期にレクイエム付き。儀式感たっぷり。"],pot:["植木鉢が頭に直撃","屋上で植物を育ててる人、出てきなさい。"],toilet:["空からトイレ","水を流す途中で、トイレごと飛んできた。"],shark:["サメに食われた","陸地にサメ？この世界に論理はない。"],meteor:["隕石が命中","恐竜と握手：絶滅クラブへようこそ。"],brick:["レンガに潰された","リフォーム業者の手が滑った。君の人生も滑った。"],bolt:["雷に打たれて焦げた","誓いの言葉が嘘だったこと、バレてた。"],alien:["宇宙人に解剖された","「ちょっとした検査」と言っていた。次はない。"],fridge:["冷蔵庫に潰された","中の残り物、食べ終わってないのに。もったいない。"],pigeon:["ハトの群れに飲み込まれた","ハトへの餌やりが惨事に。広場中が目撃者。"],phone:["スマホ爆発","一晩充電したら、道連れを選んだ。"],bomb:["爆弾で吹き飛んだ","包みには「サプライズ」と書いてあった。嘘じゃなかった。"],taxi:["タクシー運転手に追突された","9ブロック追いかけて、ついに捕まえた。料金は別。"],banana:["バナナの皮で滑って死亡","最も古典的な死に方。漫画で見たやつ。"],manhole:["マンホールに落ちた","蓋がちゃんと閉まってなかった。君も消えた。"],spikes:["地面のトゲに刺された","飛び出す速さに反応が追いつかなかった。"],water:["水を飲んでむせて死亡","水にまで嫌われてる。一口だけなのに。"],laugh:["笑い死に","最後のジョーク、本当に致命的に面白かった。"],sneeze:["くしゃみで往生","くしゃみ一回、命一つ、ティッシュなし。"],shadow:["自分の影に驚いて死亡","影にまで見下される臆病さ。"],lego:["LEGOを踏んで痛死","人類が知る最も痛い死に方。異論なし。"],bored:["退屈で死亡","何もせず立っていたら、魂が退勤した。"]},
+"ko":{piano:["피아노에 깔려 사망","죽으면서 레퀴엠까지 들었다. 의식감이 넘친다."],pot:["화분이 머리에 직격","옥상에서 식물 키우는 분, 나와서 자수하세요."],toilet:["하늘에서 변기 낙하","물 내리는 도중 변기 전체가 날아왔다."],shark:["상어에게 잡아먹힘","육지에 상어? 이 세상엔 논리가 없다."],meteor:["운석 직격","공룡과 악수: 멸종 클럽에 오신 것을 환영합니다."],brick:["벽돌에 맞아 사망","인테리어 기사의 손이 미끄러졌다. 당신의 인생도."],bolt:["벼락 맞아 그을림","맹세할 때 한 거짓말, 이번에 응보가 왔다."],alien:["외계인에게 해부됨","작은 검사일 뿐이라더니. 다음은 없다."],fridge:["냉장고에 깔려 사망","안의 남은 음식도 다 못 먹었는데. 아깝다."],pigeon:["비둘기 떼에 파묻힘","비둘기 먹이 주다가 사고. 광장 전체가 목격자."],phone:["휴대폰 폭발","밤새 충전했더니 동반 자살을 택했다."],bomb:["폭탄에 날아감","포장에 '서프라이즈'라고 쓰여 있었다. 거짓말은 아니었다."],taxi:["택시 기사에게 추돌당해 사망","아홉 블록을 쫓아와 결국 잡았다. 요금은 별도."],banana:["바나나 껍질 밟고 미끄러져 사망","가장 고전적인 죽음. 만화에서 본 그거."],manhole:["맨홀에 빠짐","뚜껑이 제대로 안 닫혀 있었다. 당신도 사라졌다."],spikes:["지면 가시에 찔려 사망","솟아오르는 속도에 반응이 못 따라갔다."],water:["물 마시다 사레들어 사망","물에게까지 미움받다니. 한 모금이었는데."],laugh:["웃다가 사망","마지막 농담, 정말 치명적으로 웃겼다."],sneeze:["재채기하다 왕생","재채기 한 번, 목숨 하나, 휴지 없음."],shadow:["자기 그림자에 놀라 사망","그림자에게까지 무시당하는 겁쟁이."],lego:["레고 밟고 아파서 사망","인류가 아는 가장 아픈 죽음. 이견 없음."],bored:["지루해서 사망","아무것도 안 하고 서 있다가 영혼이 퇴근했다."]}
+};
+var LEVEL_T={
+"zh-CN":[["新手坟场","苟活 20 秒，感受下什么叫危险。","易"],["金币学徒","捡够 15 个金币才算毕业（先别死）。","易"],["半场惊魂","撑到半场会有突发事件，小心点。","普通"],["追尾的出租车司机","出租车司机从开局追到你下班，别停下。","普通"],["地下危机","地下陷阱密得像地雷阵，看路啊。","难"],["天降派对","天上掉得超多，金币也多 — 赌不赌？","难"],["双面夹击","追尾＋半场事件＋陷阱，一次全来。","地狱"],["死神办公室","终极考验：苟活 60 秒，你就是传说。","地狱"]],
+"en":[["Beginner's Graveyard","Survive 20 seconds and learn what danger feels like.","Easy"],["Coin Apprentice","Collect 15 coins to graduate (try not to die first).","Easy"],["Halftime Horror","Something erupts at halftime. Stay sharp.","Normal"],["The Tailgating Taxi","The taxi driver chases you from start to finish. Don't stop.","Normal"],["Underground Crisis","Ground traps dense as a minefield. Watch your step.","Hard"],["Falling Party","Stuff falls like crazy — so do coins. Feeling lucky?","Hard"],["Pincer Attack","Taxi + halftime chaos + traps, all at once.","Hell"],["Death's Office","The final test: survive 60 seconds and become legend.","Hell"]],
+"ja":[["初心者の墓場","20秒生き延びて、危険ってやつを味わおう。","易"],["コイン見習い","コイン15枚で卒業（先に死ぬな）。","易"],["ハーフタイムの恐怖","中盤で何かが起きる。油断するな。","普通"],["追尾タクシー","タクシー運転手が最初から最後まで追ってくる。止まるな。","普通"],["地下の危機","地面の罠が地雷原並み。足元注意。","難"],["落下パーティー","降り注ぐ量がすごい。コインも多い。賭ける？","難"],["挟み撃ち","追尾＋ハーフタイム騒動＋罠、全部同時。","地獄"],["死神のオフィス","最終試験：60秒生存で伝説になれ。","地獄"]],
+"ko":[["초보자의 묘지","20초 버티며 위험이 뭔지 느껴보자.","쉬움"],["코인 견습생","코인 15개를 모아야 졸업 (먼저 죽지 마).","쉬움"],["하프타임 공포","중반에 뭔가 터진다. 긴장해라.","보통"],["추격 택시","택시 기사가 처음부터 끝까지 쫓아온다. 멈추지 마.","보통"],["지하의 위기","지면 함정이 지뢰밭 수준. 발밑 조심.","어려움"],["낙하 파티","엄청나게 떨어진다. 코인도 많다. 걸어볼래?","어려움"],["협공","추격+하프타임 사건+함정, 한꺼번에.","지옥"],["사신의 사무실","최종 시험: 60초 생존하면 전설이 된다.","지옥"]]
+};
+var SKIN_T={
+"zh-CN":{default:["倒霉蛋（原味）","什么都没有，死得最快的那种。"],cool:["型男墨镜","戴了墨镜，死也死得帅一点。"],pumpkin:["南瓜头","万圣节限定（其实全年无休）。"],robot:["机械倒霉蛋","金属头壳，被钢琴砸下来…还是会扁。"],gold:["黄金大亨","全身金光闪闪，金币价值 +1（真的生效）。"]},
+"en":{default:["Unlucky Guy (Original)","Nothing special. Dies the fastest."],cool:["Cool Shades","With sunglasses on, you die looking cool."],pumpkin:["Pumpkin Head","Halloween limited edition (available all year)."],robot:["Robot Unlucky","Metal skull. A falling piano still flattens it."],gold:["Golden Tycoon","Head-to-toe gold. Coin value +1 (really works)."]},
+"ja":{default:["不運な男（オリジナル）","何もない。一番早く死ぬタイプ。"],cool:["クールなサングラス","サングラスをかければ、死に様もクール。"],pumpkin:["かぼちゃ頭","ハロウィン限定（実は年中無休）。"],robot:["ロボット不運男","金属の頭蓋骨。ピアノが落ちればやっぱり潰れる。"],gold:["黄金の大富豪","全身金ピカ。コイン価値+1（本当に効く）。"]},
+"ko":{default:["불운한 남자 (오리지널)","아무것도 없다. 가장 빨리 죽는 타입."],cool:["쿨한 선글라스","선글라스를 쓰면 죽어도 멋지게."],pumpkin:["호박 머리","할로윈 한정 (사실 연중무휴)."],robot:["로봇 불운남","금속 두개골. 피아노가 떨어지면 그래도 납작해진다."],gold:["황금 거물","온몸이 번쩍번쩍. 코인 가치 +1 (진짜 적용)."]}
+};
+var SKILL_T={
+"zh-CN":{startshield:["开局护盾","每一世开局自带护盾，挡一次致命伤。"],magnetbody:["磁石体质","金币永远慢慢吸向你，不用走得那么辛苦。"],timestop:["时停技能","解锁技能键：全场慢动作 3 秒，冷却 15 秒。"],doublelife:["续命丹","每世可看广告复活 2 次（原本 1 次）。"],swift:["疾步如飞","移动速度 +12%，闪避都快人一步。"]},
+"en":{startshield:["Starting Shield","Every life begins with a shield that blocks one fatal hit."],magnetbody:["Magnet Body","Coins always drift toward you. Less legwork."],timestop:["Time Stop","Unlocks the skill button: 3s slow motion, 15s cooldown."],doublelife:["Extra Life Pill","Revive via ad 2 times per life (was 1)."],swift:["Swift Feet","Move 12% faster. Dodge like you mean it."]},
+"ja":{startshield:["開幕シールド","毎生、致命傷を1回防ぐシールド付きで開始。"],magnetbody:["マグネット体質","コインが常にゆっくり吸い寄せられる。楽ちん。"],timestop:["タイムストップ","スキルボタン解放：3秒スローモーション、クールダウン15秒。"],doublelife:["延命丹","1生につき広告復活2回（元は1回）。"],swift:["疾風の足","移動速度+12%。回避も一歩速く。"]},
+"ko":{startshield:["시작 실드","매 생마다 치명타 1회를 막는 실드로 시작."],magnetbody:["자석 체질","코인이 항상 천천히 끌려온다. 덜 걸어도 된다."],timestop:["타임 스톱","스킬 버튼 해금: 3초 슬로모션, 쿨다운 15초."],doublelife:["연명단","한 생당 광고 부활 2회 (기존 1회)."],swift:["빠른 발","이동 속도 +12%. 회피도 한 발 빠르게."]}
+};
+var UPG_T={
+"zh-CN":{luck:["幸运值","每级：金币价值 +1，捡一块变两块。"],tough:["命硬","每级：随机暴毙（喝水／笑死那些）几率 -25%。"],inv:["无敌延长","每级：复活后无敌时间 +1 秒。"]},
+"en":{luck:["Luck","Each level: coin value +1. One coin becomes two."],tough:["Toughness","Each level: random sudden deaths (choking, laughing…) -25%."],inv:["Longer Invincibility","Each level: +1s invincibility after reviving."]},
+"ja":{luck:["幸運値","各レベル：コイン価値+1。1枚が2枚に。"],tough:["頑丈さ","各レベル：ランダム突然死（むせる・笑い死になど）-25%。"],inv:["無敵延長","各レベル：復活後の無敵時間+1秒。"]},
+"ko":{luck:["행운","레벨당: 코인 가치 +1. 하나가 둘이 된다."],tough:["튼튼함","레벨당: 무작위 돌연사(사레, 웃음사 등) -25%."],inv:["무적 연장","레벨당: 부활 후 무적 시간 +1초."]}
+};
+var ACH_T={
+"zh-CN":{first:["第一次死","死第一次 — 欢迎来到死亡世界"],die10:["死惯了","累计死亡 10 次"],die25:["死亡老手","累计死亡 25 次"],dex5:["图鉴新手","解锁 5 种死法"],dex11:["半本图鉴","解锁 11 种死法"],dexall:["死法大满贯","解锁全部 22 种死法"],surv60:["长命一分钟","单世苟活 60 秒"],rich100:["小富翁","累计捡到 100 金币"],rich500:["坟场富豪","累计捡到 500 金币"],shield1:["护盾救命","用护盾挡过一次致命伤"],half1:["半场生还者","经历半场突发事件后再苟活 5 秒"],chase15:["甩掉出租车司机","被出租车司机追着累计生还 15 秒"],lvl1:["第一关","完成任何一关"],lvlall:["通关传说","完成全部 8 关"],shop1:["第一次氪金","在商店买任何东西（用捡回来的金币）"]},
+"en":{first:["First Death","Die once — welcome to the world of death"],die10:["Getting Used to It","Die 10 times total"],die25:["Death Veteran","Die 25 times total"],dex5:["Dex Rookie","Unlock 5 ways to die"],dex11:["Half the Dex","Unlock 11 ways to die"],dexall:["Death Grand Slam","Unlock all 22 ways to die"],surv60:["One Full Minute","Survive 60 seconds in one life"],rich100:["Small Fortune","Collect 100 coins total"],rich500:["Graveyard Tycoon","Collect 500 coins total"],shield1:["Shield Save","Block a fatal hit with a shield"],half1:["Halftime Survivor","Survive 5 more seconds after a halftime event"],chase15:["Outran the Taxi","Survive 15 seconds total while chased"],lvl1:["First Level","Clear any level"],lvlall:["Clear Legend","Clear all 8 levels"],shop1:["First Purchase","Buy anything in the shop (with hard-earned coins)"]},
+"ja":{first:["初めての死","1回死ぬ — 死の世界へようこそ"],die10:["死に慣れた","累計10回死亡"],die25:["死のベテラン","累計25回死亡"],dex5:["図鑑ルーキー","死に方を5種解放"],dex11:["図鑑半分","死に方を11種解放"],dexall:["死に方グランドスラム","全22種の死に方を解放"],surv60:["丸1分生存","1生で60秒生存"],rich100:["小金持ち","累計コイン100枚獲得"],rich500:["墓場の大富豪","累計コイン500枚獲得"],shield1:["シールドで救命","シールドで致命傷を1回防ぐ"],half1:["ハーフタイム生存者","ハーフタイム騒動の後さらに5秒生存"],chase15:["タクシーを振り切った","追われながら累計15秒生存"],lvl1:["最初のステージ","どれか1ステージをクリア"],lvlall:["全クリ伝説","全8ステージをクリア"],shop1:["初めての買い物","ショップで何か買う（拾ったコインで）"]},
+"ko":{first:["첫 죽음","한 번 죽기 — 죽음의 세계에 오신 것을 환영합니다"],die10:["죽음에 익숙해짐","누적 10회 사망"],die25:["죽음 베테랑","누적 25회 사망"],dex5:["도감 루키","죽음 5종 해금"],dex11:["도감 절반","죽음 11종 해금"],dexall:["죽음 그랜드슬램","죽음 22종 전부 해금"],surv60:["꼬박 1분 생존","한 생에서 60초 생존"],rich100:["작은 부자","누적 코인 100개 획득"],rich500:["묘지 거물","누적 코인 500개 획득"],shield1:["실드 세이브","실드로 치명타 1회 방어"],half1:["하프타임 생존자","하프타임 사건 후 5초 더 생존"],chase15:["택시를 따돌림","쫓기면서 누적 15초 생존"],lvl1:["첫 스테이지","아무 스테이지나 클리어"],lvlall:["올클리어 전설","8개 스테이지 전부 클리어"],shop1:["첫 구매","상점에서 뭐든 사기 (주운 코인으로)"]}
+};
+var LAST_T={
+"zh-CN":["「我还没买保险…」","「早知今日，我就不起床了…」","「帮我删掉浏览器记录…」","「这次真的 GG 了…」","「我的外卖还没到…」","「下辈子我要做一朵云…」","「别用我的名字命名台风…」","「记得帮我交房租…」"],
+"en":["\"I never bought insurance…\"","\"If I'd known, I wouldn't have gotten up…\"","\"Delete my browser history…\"","\"This is really GG…\"","\"My takeaway hasn't arrived…\"","\"Next life, I want to be a cloud…\"","\"Don't name a typhoon after me…\"","\"Remember to pay my rent…\""],
+"ja":["「保険、入ってなかった…」","「今日がこんな日なら、起きなかったのに…」","「ブラウザ履歴を消して…」","「今度こそ本当にGG…」","「出前がまだ届いてない…」","「来世は雲になりたい…」","「台風に私の名前を付けないで…」","「家賃、払っておいて…」"],
+"ko":["「보험도 안 들었는데…」","「오늘 이럴 줄 알았으면 안 일어났을 텐데…」","「브라우저 기록 지워줘…」","「이번엔 진짜 GG…」","「배달이 아직 안 왔는데…」","「다음 생엔 구름이 되고 싶어…」","「태풍에 내 이름 붙이지 마…」","「월세 좀 내줘…」"]
+};
+var COMMENT_T={
+"zh-CN":["死得很有创意，值得收藏。","这种死法，保险公司都不知道怎么赔。","法医笑了，他说没见过。","走得太急，连遗书都是错别字。","隔壁邻居表示：好大声。","这一幕，值得重播三次。"],
+"en":["A creative death. Collector's item material.","Even the insurance company doesn't know how to pay this one.","The coroner laughed. He'd never seen this before.","Left in such a hurry the will has typos.","The neighbours report: that was loud.","This scene deserves three replays."],
+"ja":["創造的な死に方。コレクション価値あり。","保険会社もどう払えばいいか分からない死に方。","検死官が笑った。見たことがないそうだ。","急ぎすぎて遺書に誤字がある。","隣人の証言：すごく大きな音だった。","このシーン、3回リプレイの価値あり。"],
+"ko":["창의적인 죽음. 소장 가치가 있다.","보험회사도 어떻게 보상해야 할지 모르는 죽음.","검시관이 웃었다. 처음 본다고 한다.","너무 급히 떠나 유언장에 오타가 있다.","이웃 증언: 엄청 큰 소리였다.","이 장면은 세 번 다시보기 가치가 있다."]
+};
+var DIFF_T={"zh-CN":{easy:"轻松",normal:"普通",hell:"地狱"},"en":{easy:"Easy",normal:"Normal",hell:"Hell"},"ja":{easy:"らくらく",normal:"ふつう",hell:"地獄"},"ko":{easy:"쉬움",normal:"보통",hell:"지옥"}};
+function trData(map,id,idx,fallback){ var m=map[currentLang]; if(m&&m[id]&&m[id][idx]!==undefined)return m[id][idx]; return fallback; }
+function dName(d){return trData(DEATH_T,d.id,0,d.name)}
+function dDesc(d){return trData(DEATH_T,d.id,1,d.desc)}
+function lvlName(i){ var m=LEVEL_T[currentLang]; return m?m[i][0]:LEVELS[i].name; }
+function lvlDesc(i){ var m=LEVEL_T[currentLang]; return m?m[i][1]:LEVELS[i].desc; }
+function lvlDiff(i){ var m=LEVEL_T[currentLang]; return m?m[i][2]:LEVELS[i].diff; }
+function diffName(k){ var m=DIFF_T[currentLang]; return m?m[k]:DIFFS[k].name; }
+function lastWords(){ return LAST_T[currentLang]||LAST_WORDS; }
+function comments(){ return COMMENT_T[currentLang]||COMMENTS; }
+
+var deathLogEntries=[], deathMeta=null, winMeta=null, adLeft=3, adFinished=false;
+function renderLog(){
+  var log=$("deathLog");
+  if(!deathLogEntries.length){ log.textContent=t("logEmpty"); return; }
+  log.innerHTML="";
+  deathLogEntries.forEach(function(e){
+    var d=deathById[e.id]; var line=document.createElement("div");
+    line.innerHTML=tf("logLine",e.n,dName(d),e.time.toFixed(1),d.emo);
+    log.appendChild(line);
+  });
+}
+function renderDeathCert(){
+  if(!deathMeta)return;
+  var d=deathById[deathMeta.id], tm=deathMeta.time;
+  $("certNo").textContent=String(deathMeta.no).padStart(3,"0");
+  $("certCause").textContent=dName(d)+" "+d.emo;
+  $("certTime").textContent=tf("certTime",tm.toFixed(1),tm<5?t("certT5"):tm<15?t("certT15"):tm<30?t("certT30"):t("certT60"));
+  $("certLast").textContent=lastWords()[deathMeta.lastIdx%lastWords().length];
+  $("certComment").textContent=comments()[deathMeta.commentIdx%comments().length];
+  $("deathTitle").textContent=deathMeta.isNew?t("deathNew"):(deathMeta.mode==="level"?t("deathFail"):t("deathAgain"));
+  $("dexHintLine").textContent=deathMeta.isNew?tf("dexNewLine",dName(d)):tf("dexOldLine",deathMeta.coins);
+  $("retryBtn").textContent=deathMeta.mode==="level"?t("retryLevel"):t("retryAgain");
+  $("reviveBtn").disabled=revivesUsed>=maxRevives();
+  $("reviveBtn").textContent=revivesUsed>=maxRevives()?tf("reviveUsedUp",maxRevives()):tf("reviveBtn",maxRevives()-revivesUsed);
+  $("doubleBtn").disabled=runCoinGain<=0||doubled;
+}
+function renderWin(){
+  if(!winMeta)return;
+  $("winTitle").textContent=tf("winTitle",winMeta.level+1,lvlName(winMeta.level));
+  $("winStars").innerHTML="★".repeat(winMeta.stars)+'<span class="off">'+"★".repeat(3-winMeta.stars)+"</span>";
+  $("winInfo").textContent=tf("winInfo",winMeta.reward,winMeta.firstClear?t("winFirst"):t("winHalf"),winMeta.coins);
+  $("winSub").textContent=(winMeta.revives===0?t("winNoRevive"):tf("winUsedRevive",winMeta.revives))+(winMeta.level+1<LEVELS.length?tf("winNext",lvlName(winMeta.level+1)):t("winAll"));
+  $("nextLevelBtn").style.display=winMeta.level+1<LEVELS.length?"":"none";
+}
+function applyStatic(){
+  document.title=t("docTitle");
+  document.documentElement.lang=currentLang;
+  document.documentElement.style.setProperty("--cert-stamp","\""+t("certStamp")+"\"");
+  $("hudIn").setAttribute("aria-label",t("hudState"));
+  $("chipTime").title=t("hudTime"); $("chipScore").title=t("hudScore"); $("chipCoin").title=t("hudCoin");
+  $("reviveLabel").textContent=t("reviveLabel"); $("dexLabel").textContent=t("dexLabel"); $("bestLabel").textContent=t("bestLabel");
+  $("warnBox").textContent=t("warnDefault");
+  canvas.setAttribute("aria-label",t("canvasLabel"));
+  $("controlsBar").setAttribute("aria-label",t("controlsLabel"));
+  $("modeSeg").setAttribute("aria-label",t("modeSegLabel"));
+  $("diffRow").setAttribute("aria-label",t("diffSegLabel"));
+  $("menuTitle").innerHTML=t("menuTitle");
+  $("menuWalletPre").textContent=t("walletPre"); $("menuWalletPost").textContent=t("walletPost");
+  $("shopWalletPre").textContent=t("walletPre"); $("shopWalletPost").textContent=t("walletPost");
+  $("modeLevelLabel").textContent=t("modeLevel"); $("modeLevelSub").textContent=t("modeLevelSub");
+  $("modeEndlessLabel").textContent=t("modeEndless"); $("modeEndlessSub").textContent=t("modeEndlessSub");
+  $("diffRow").querySelectorAll("button").forEach(function(b){
+    var k=b.getAttribute("data-diff");
+    b.textContent=k==="easy"?t("diffEasy"):k==="hell"?t("diffHell"):t("diffNormal");
+  });
+  $("shopBtnLabel").textContent=t("shopBtn"); $("shopBtnSub").textContent=t("shopBtnSub");
+  $("dexBtnLabel").textContent=t("dexBtn");
+  $("howBtnLabel").textContent=t("howBtn"); $("howBtnSub").textContent=t("howBtnSub");
+  $("menuSmall").textContent=t("menuSmall");
+  document.querySelectorAll(".lang-label").forEach(function(el){el.textContent=t("langLabel")});
+  document.querySelectorAll(".credit-line").forEach(function(el){
+    el.textContent=(t("creditLocal")?t("creditLocal")+" ":"")+"Completed with the help of Muse.";
+  });
+  $("levelTitle").textContent=t("levelTitle"); $("levelIntro").textContent=t("levelIntro");
+  $("shopTitle").textContent=t("shopTitle"); $("shopIntro").textContent=t("shopIntro");
+  $("dexTitle").textContent=t("dexTitle"); $("dexSecLabel").textContent=t("dexSec");
+  $("achSec").textContent=t("achSec"); $("logSec").textContent=t("logSec");
+  $("howTitle").textContent=t("howTitle");
+  $("howList").innerHTML=t("how").map(function(x){return "<div><b>"+x[0]+"</b><p>"+x[1]+"</p></div>"}).join("");
+  document.querySelectorAll("[data-back]").forEach(function(b){b.textContent=t("backHome")});
+  $("certHeadPre").textContent=t("certHeadPre"); $("certHeadPost").textContent=t("certHeadPost");
+  $("certSurvivedLabel").textContent=t("certSurvived"); $("certLastLabel").textContent=t("certLast"); $("certCommentLabel").textContent=t("certComment");
+  $("doubleBtn").textContent=t("doubleBtn");
+  $("deathMenuBtn").textContent=t("homeBtn"); $("winMenuBtn").textContent=t("homeBtn"); $("pauseMenuBtn").textContent=t("homeBtn");
+  $("nextLevelBtn").textContent=t("nextLevel"); $("replayBtn").textContent=t("replay");
+  $("adLabel").textContent=t("adLabel"); $("adHeadline").textContent=t("adHeadline"); $("adBody").innerHTML=t("adBody");
+  $("pauseTitle").textContent=t("pauseTitle"); $("pauseBody").textContent=t("pauseBody"); $("resumeBtn").textContent=t("resume");
+  $("leftBtn").textContent=t("leftBtn"); $("leftBtn").setAttribute("aria-label",t("leftAria"));
+  $("jumpBtn").textContent=t("jumpBtn"); $("jumpBtn").setAttribute("aria-label",t("jumpAria"));
+  $("rightBtn").textContent=t("rightBtn"); $("rightBtn").setAttribute("aria-label",t("rightAria"));
+  $("hintText").innerHTML=t("hint");
+  $("pauseBtn").title=t("pauseAria"); $("pauseBtn").setAttribute("aria-label",t("pauseAria"));
+  $("soundBtn").setAttribute("aria-label",t("soundAria"));
+  $("soundBtn").title=soundOn?t("soundOn"):t("soundOff");
+  $("dangerTag").textContent=t("dangerReady");
+  $("toast").textContent=""; $("toast").classList.remove("show");
+  /* Hidden-screen placeholders: death / win / ad / skill / objective must
+     already be in the current language before those screens ever open,
+     and must re-render if the language changes while one is open.
+     renderDeathCert()/renderWin()/updateHUD() overwrite these with the
+     real values when a death/win/run exists. */
+  $("goalLabel").textContent=t("objective");
+  $("skillBtn").textContent=t("skillReady");
+  if(!deathMeta){
+    $("deathTitle").textContent=t("deathTitlePh");
+    $("certCause").textContent=dName(deathById.piano)+" "+deathById.piano.emo;
+    $("certTime").textContent=tf("certTime","0.0",t("certT5"));
+    $("certLast").textContent=lastWords()[0];
+    $("certComment").textContent=comments()[0];
+    $("dexHintLine").textContent=t("dexHintPh");
+    $("reviveBtn").textContent=tf("reviveBtn",maxRevives());
+    $("retryBtn").textContent=t("retryAgain");
+  }
+  if(!winMeta){
+    $("winTitle").textContent=t("winTitlePh");
+    $("winInfo").textContent=t("winInfoPh");
+    $("winSub").textContent="";
+  }
+  if(adFinished){ $("adCount").textContent=t("adDone"); $("adSkipBtn").disabled=false; $("adSkipBtn").textContent=t("adClaim"); }
+  else if(adLeft<3&&adLeft>0){ $("adCount").textContent=tf("adCount",Math.ceil(adLeft)); $("adSkipBtn").disabled=true; $("adSkipBtn").textContent=t("adWait"); }
+  else { $("adCount").textContent=t("adCountInit"); $("adSkipBtn").disabled=true; $("adSkipBtn").textContent=t("adWait"); }
+  document.querySelectorAll("[data-lang]").forEach(function(b){
+    b.classList.toggle("on",b.getAttribute("data-lang")===currentLang);
+    b.setAttribute("aria-pressed",b.getAttribute("data-lang")===currentLang?"true":"false");
+  });
+}
+function applyLang(lang){
+  if(LANGS.indexOf(lang)<0)lang="zh-Hant";
+  currentLang=lang;
+  try{ if(window.localStorage)window.localStorage.setItem("dyd-lang",lang); }catch(e){}
+  applyStatic();
+  selectMode(menuMode);
+  syncFsBtns();
+  renderLevels(); renderShop(); renderDex(); renderLog();
+  renderDeathCert(); renderWin();
+  updateHUD();
+}
+document.querySelectorAll("[data-lang]").forEach(function(b){
+  b.addEventListener("click",function(){ applyLang(b.getAttribute("data-lang")); });
+});
+
+
+/* ================= Session state (今次遊玩內有效) ================= */
+var S={
+ wallet:0,totalDeaths:0,best:0,lifetimeCoins:0,shieldSaves:0,halftimeSurvived:0,chaserTime:0,purchases:0,
+ unlocked:{}, skin:"default", skinsOwned:{default:true}, skills:{}, upg:{luck:0,tough:0,inv:0},
+ levelStars:{}, achSeen:{}
+};
+DEATHS.forEach(function(d){S.unlocked[d.id]=false});
+function dexCount(){return DEATHS.filter(function(d){return S.unlocked[d.id]}).length}
+function levelsDone(){return Object.keys(S.levelStars).length}
+function unlockedLevelCount(){ var n=0; while(n<LEVELS.length && S.levelStars[n]) n++; return Math.min(LEVELS.length, n+ (n<LEVELS.length?1:0))===0?1:Math.min(LEVELS.length,Object.keys(S.levelStars).length+1); }
+function maxRevives(){return S.skills.doublelife?2:1}
+function coinValue(){return 1+S.upg.luck+(S.skin==="gold"?1:0)}
+function moveSpeed(){return 460*(S.skills.swift?1.12:1)}
+
+/* ================= Run state ================= */
+var state="menu"; /* menu | playing | dead | ad | paused | won */
+var menuMode="endless", menuDiff="normal";
+var runMode="endless", runLevel=-1, cfg=null;
+var player={x:W/2,w:46,h:66,dir:1,lastMove:0,walk:0,jumpY:0,vy:0,grounded:true};
+var GRAV=2700,JUMP_V=980;
+var objects=[],grounds=[],particles=[],floaters=[];
+var keys={},pointerX=null,holdL=false,holdR=false;
+var startAt=0,elapsed=0,score=0,runCoinCount=0,runCoinGain=0,revivesUsed=0;
+var spawnTimer=0,groundTimer=0,eventTimer=0,spontTimer=0,halfTimer=0;
+var invincibleUntil=0,magnetUntil=0,slowUntil=0,skillCdUntil=0,rainUntil=0;
+var shieldOn=false,halftimeDone=false,halfPending=false,chaserSpawned=false;
+var chaser=null,adPurpose="revive",shake=0,deadInfo=null,soundOn=true,doubled=false;
+
+/* ================= Audio ================= */
+var AC=null;
+function ac(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){} } if(AC&&AC.state==="suspended")AC.resume(); return AC; }
+function beep(freq,dur,type,vol,slide){
+  if(!soundOn) return; var c=ac(); if(!c)return;
+  var o=c.createOscillator(),g=c.createGain(); o.type=type||"square"; o.frequency.value=freq;
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),c.currentTime+dur);
+  g.gain.value=vol||0.06; g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+dur);
+  o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+dur);
+}
+function sndCoin(){beep(880,.09,"square",.05); setTimeout(function(){beep(1320,.12,"square",.05)},60)}
+function sndStar(){[660,880,1100,1320].forEach(function(f,i){setTimeout(function(){beep(f,.1,"triangle",.06)},i*55)})}
+function sndDie(){beep(320,.5,"sawtooth",.09,-260); setTimeout(function(){beep(90,.35,"square",.08)},120)}
+function sndWarn(){beep(520,.12,"square",.06); setTimeout(function(){beep(520,.12,"square",.06)},170)}
+function sndPickup(){beep(740,.1,"triangle",.06); setTimeout(function(){beep(990,.14,"triangle",.06)},70)}
+function sndShield(){beep(220,.25,"triangle",.09,300)}
+function sndHonk(){beep(392,.14,"square",.05); setTimeout(function(){beep(392,.18,"square",.05)},180)}
+function sndJump(){beep(420,.14,"square",.045,340)}
+function sndWin(){[523,659,784,1046].forEach(function(f,i){setTimeout(function(){beep(f,.16,"triangle",.07)},i*110)})}
+
+/* ================= UI helpers ================= */
+var toastTimer=null;
+function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show")},2400); }
+function fmt(s){return s.toFixed(1)+"s"}
+var OVERLAYS=["menuOverlay","levelOverlay","shopOverlay","dexOverlay","howOverlay","deathOverlay","winOverlay","adOverlay","pauseOverlay"];
+function showOverlay(id){ OVERLAYS.forEach(function(o){ $(o).hidden = (o!==id); }); }
+function hideOverlays(){ OVERLAYS.forEach(function(o){ $(o).hidden=true; }); }
+function checkAch(){
+  ACHS.forEach(function(a){
+    if(!S.achSeen[a.id] && a.test()){ S.achSeen[a.id]=true; toast(tf("achUnlock",trData(ACH_T,a.id,0,a.name))); sndStar(); }
+  });
+}
+function updateHUD(){
+  $("timeVal").textContent=fmt(elapsed);
+  $("scoreVal").textContent=Math.floor(score);
+  $("coinVal").textContent=S.wallet;
+  var rc=$("runCoinVal"); if(rc)rc.textContent=runCoinGain>0?tf("runCoins",runCoinGain):"";
+  var ri=$("reviveInfo"); if(ri)ri.textContent=Math.max(0,maxRevives()-revivesUsed)+"/"+maxRevives();
+  $("deathCountVal").textContent=S.totalDeaths;
+  $("bestVal").textContent=fmt(S.best);
+  $("dexCount").textContent=dexCount()+" / "+DEATHS.length;
+  $("menuWallet").textContent=S.wallet;
+  $("shopWallet").textContent=S.wallet;
+  $("dexHint").textContent=tf("dexHint",dexCount(),DEATHS.length);
+  var mp=$("modePill");
+  if(state==="playing"||state==="paused"||state==="dead"||state==="won"){
+    mp.textContent = runMode==="level" ? tf("levelPill",runLevel+1,lvlName(runLevel)) : tf("endlessPill",diffName(menuDiff));
+  } else mp.textContent=t("home");
+  var pill=$("lifePill"),txt=$("lifeText");
+  if(state==="playing"){ pill.classList.toggle("danger",elapsed>15); txt.textContent=chaser&&chaser.active?t("lifeChaser"):elapsed>25?t("life25"):elapsed>15?t("life15"):t("lifeOk"); }
+  else if(state==="dead"){ pill.classList.add("danger"); txt.textContent=t("lifeDead"); }
+  else if(state==="won"){ pill.classList.remove("danger"); txt.textContent=t("lifeWon"); }
+  else { pill.classList.remove("danger"); txt.textContent=t("lifeOk"); }
+  /* goal bar + effect chips */
+  var gb=$("goalBar");
+  if((state==="playing"||state==="paused")&&cfg&&cfg.goal){
+    gb.hidden=false;
+    var cur = cfg.goal.t==="survive"? elapsed : runCoinCount;
+    var pct=Math.min(100,cur/cfg.goal.v*100);
+    $("goalFill").style.width=pct+"%";
+    $("goalLabel").textContent = cfg.goal.t==="survive" ? tf("goalSurvive",Math.min(elapsed,cfg.goal.v).toFixed(0),cfg.goal.v) : tf("goalCoins",runCoinCount,cfg.goal.v);
+  } else if(state==="playing"&&runMode==="endless"){
+    gb.hidden=false; $("goalFill").style.width="100%";
+    $("goalLabel").textContent=tf("goalEndless",elapsed.toFixed(0));
+  } else gb.hidden=true;
+  var fx=[];
+  if(shieldOn)fx.push(t("fxShield"));
+  if(performance.now()<magnetUntil)fx.push(t("fxMagnet"));
+  if(performance.now()<slowUntil)fx.push(t("fxSlow"));
+  if(chaser&&chaser.active)fx.push(t("fxChaser"));
+  $("fxLabel").textContent=fx.join(" ");
+  /* skill button */
+  var sb=$("skillBtn");
+  if(S.skills.timestop){
+    sb.hidden=false;
+    var cd=Math.max(0,(skillCdUntil-performance.now())/1000);
+    sb.disabled = state!=="playing"||cd>0;
+    sb.textContent = cd>0 ? tf("skillCd",Math.ceil(cd)) : t("skillReady");
+  } else sb.hidden=true;
+}
+function renderDex(){
+  var g=$("dexGrid"); g.innerHTML="";
+  DEATHS.forEach(function(d){
+    var div=document.createElement("div");
+    div.className="death-item "+(S.unlocked[d.id]?"unlocked":"locked");
+    div.innerHTML=(S.unlocked[d.id]?'<span class="badge">'+t("dexBadge")+'</span>':'')+'<div class="emo">'+(S.unlocked[d.id]?d.emo:"❓")+'</div><b>'+(S.unlocked[d.id]?dName(d):t("dexLockedName"))+'</b><span>'+(S.unlocked[d.id]?dDesc(d):t("dexLockedDesc"))+'</span>';
+    g.appendChild(div);
+  });
+  $("dexSub").textContent = dexCount()===DEATHS.length ? t("dexAll") : tf("dexCollected",dexCount(),DEATHS.length);
+  var al=$("achList"); al.innerHTML="";
+  ACHS.forEach(function(a){
+    var done=a.test();
+    var div=document.createElement("div");
+    div.className="ach"+(done?"":" locked");
+    div.innerHTML='<span class="emo">'+a.emo+'</span><div><b>'+trData(ACH_T,a.id,0,a.name)+'</b><span>'+trData(ACH_T,a.id,1,a.desc)+'</span></div>'+(done?'<span class="done">'+t("achDone")+'</span>':'');
+    al.appendChild(div);
+  });
+}
+function logDeath(d,time){
+  deathLogEntries.unshift({n:S.totalDeaths,id:d.id,time:time});
+  renderLog();
+}
+function renderLevels(){
+  var g=$("lvlGrid"); g.innerHTML="";
+  var openCount=Math.min(LEVELS.length,Object.keys(S.levelStars).length+1);
+  LEVELS.forEach(function(lv,i){
+    var locked=i>=openCount;
+    var stars=S.levelStars[i]||0;
+    var b=document.createElement("button");
+    b.type="button"; b.className="lvl"+(locked?" locked":"");
+    var goalTxt=lv.goal.t==="survive"?tf("goalSurviveTxt",lv.goal.v):tf("goalCoinsTxt",lv.goal.v);
+    b.innerHTML='<span class="top"><b>'+tf("levelCard",i+1,lvlName(i))+'</b><span class="diff '+lv.dc+'">'+lvlDiff(i)+'</span></span>'+
+      '<p><span class="goal">🎯 '+goalTxt+'</span> · '+tf("rewardCoins",40+i*25)+'</p><p>'+lvlDesc(i)+'</p>'+
+      '<p class="stars">'+(locked?t("lvlLocked"):(stars? "★".repeat(stars)+"☆".repeat(3-stars)+t("lvlDone"):t("lvlTodo")))+'</p>';
+    if(!locked)(function(idx){ b.addEventListener("click",function(){ startRun("level",idx); }); })(i);
+    g.appendChild(b);
+  });
+}
+function shopItemRow(emo,name,desc,btnHtml){
+  return '<div class="shop-item"><div class="emo">'+emo+'</div><div class="info"><b>'+name+'</b><span>'+desc+'</span></div><div class="act">'+btnHtml+'</div></div>';
+}
+function renderShop(){
+  var body=$("shopBody"); var html="";
+  html+='<h3 class="sec">'+t("shopSkins")+'</h3>';
+  SKINS.forEach(function(sk){
+    var btn;
+    if(S.skin===sk.id) btn='<button class="buy-btn owned" disabled>'+t("wearing")+'</button>';
+    else if(S.skinsOwned[sk.id]) btn='<button class="buy-btn equip" data-equip="'+sk.id+'">'+t("equip")+'</button>';
+    else if(S.wallet>=sk.price) btn='<button class="buy-btn" data-buy-skin="'+sk.id+'">🪙 '+sk.price+'</button>';
+    else btn='<button class="buy-btn" disabled>🪙 '+sk.price+'</button>';
+    html+=shopItemRow(sk.emo,trData(SKIN_T,sk.id,0,sk.name),trData(SKIN_T,sk.id,1,sk.desc),btn);
+  });
+  html+='<h3 class="sec">'+t("shopSkills")+'</h3>';
+  SKILLS.forEach(function(sk){
+    var btn;
+    if(S.skills[sk.id]) btn='<button class="buy-btn owned" disabled>'+t("owned")+'</button>';
+    else if(S.wallet>=sk.price) btn='<button class="buy-btn" data-buy-skill="'+sk.id+'">🪙 '+sk.price+'</button>';
+    else btn='<button class="buy-btn" disabled>🪙 '+sk.price+'</button>';
+    html+=shopItemRow(sk.emo,trData(SKILL_T,sk.id,0,sk.name),trData(SKILL_T,sk.id,1,sk.desc),btn);
+  });
+  html+='<h3 class="sec">'+t("shopUpg")+'</h3>';
+  UPGRADES.forEach(function(u){
+    var lv=S.upg[u.id]; var btn;
+    if(lv>=u.max) btn='<button class="buy-btn owned" disabled>'+tf("maxLv",lv)+'</button>';
+    else if(S.wallet>=u.prices[lv]) btn='<button class="buy-btn" data-buy-upg="'+u.id+'">🪙 '+u.prices[lv]+' → Lv.'+(lv+1)+'</button>';
+    else btn='<button class="buy-btn" disabled>🪙 '+u.prices[lv]+' → Lv.'+(lv+1)+'</button>';
+    html+=shopItemRow(u.emo,tf("curLv",trData(UPG_T,u.id,0,u.name),lv),trData(UPG_T,u.id,1,u.desc),btn);
+  });
+  body.innerHTML=html;
+  body.querySelectorAll("[data-equip]").forEach(function(b){ b.addEventListener("click",function(){ S.skin=b.getAttribute("data-equip"); renderShop(); updateHUD(); toast(t("toastEquip")); sndPickup(); }); });
+  body.querySelectorAll("[data-buy-skin]").forEach(function(b){ b.addEventListener("click",function(){
+    var sk=SKINS.filter(function(x){return x.id===b.getAttribute("data-buy-skin")})[0];
+    if(S.wallet<sk.price)return; S.wallet-=sk.price; S.skinsOwned[sk.id]=true; S.skin=sk.id; S.purchases++;
+    renderShop(); updateHUD(); checkAch(); toast(tf("toastBuySkin",trData(SKIN_T,sk.id,0,sk.name))); sndStar();
+  }); });
+  body.querySelectorAll("[data-buy-skill]").forEach(function(b){ b.addEventListener("click",function(){
+    var sk=SKILLS.filter(function(x){return x.id===b.getAttribute("data-buy-skill")})[0];
+    if(S.wallet<sk.price)return; S.wallet-=sk.price; S.skills[sk.id]=true; S.purchases++;
+    renderShop(); updateHUD(); checkAch(); toast(tf("toastBuySkill",trData(SKILL_T,sk.id,0,sk.name))); sndStar();
+  }); });
+  body.querySelectorAll("[data-buy-upg]").forEach(function(b){ b.addEventListener("click",function(){
+    var u=UPGRADES.filter(function(x){return x.id===b.getAttribute("data-buy-upg")})[0];
+    var lv=S.upg[u.id]; if(lv>=u.max||S.wallet<u.prices[lv])return;
+    S.wallet-=u.prices[lv]; S.upg[u.id]++; S.purchases++;
+    renderShop(); updateHUD(); checkAch(); toast(tf("toastUpg",trData(UPG_T,u.id,0,u.name),S.upg[u.id])); sndStar();
+  }); });
+}
+
+/* ================= Spawning ================= */
+function floater(text,color){ floaters.push({text:text,x:W/2,y:120,life:1,color:color||"#fff"}); }
+function spawnHazard(burst){
+  var h=HAZARDS[Math.floor(Math.random()*HAZARDS.length)];
+  objects.push({kind:"hazard",death:h.death,emo:h.emo,size:h.size,x:30+Math.random()*(W-60),y:-50,vy:(burst?3.4:2.6)+Math.random()*2.2+elapsed*0.045,rot:(Math.random()-.5)*.6,vr:(Math.random()-.5)*.04});
+}
+function spawnCoin(gold,x){
+  objects.push({kind:gold?"star":"coin",emo:gold?"⭐":"🪙",size:gold?30:28,x:(x!==undefined?x:30+Math.random()*(W-60)),y:-40,vy:2.2+Math.random()*1.6+elapsed*0.03,rot:0,vr:0});
+}
+function spawnPickup(){
+  var p=PICKUPS[Math.floor(Math.random()*PICKUPS.length)];
+  objects.push({kind:"pickup",ptype:p.ptype,emo:p.emo,size:32,x:40+Math.random()*(W-80),y:-40,vy:1.9+Math.random()*.8,rot:0,vr:0});
+}
+function spawnGround(forceType){
+  var r=Math.random(), type;
+  if(forceType) type=forceType;
+  else if(r<.30)type="banana"; else if(r<.48)type="manhole"; else if(r<.66)type="spikes";
+  else if(r<.78)type="lego"; else if(r<.89)type="bag"; else type="clover";
+  grounds.push({type:type,x:50+Math.random()*(W-100),born:performance.now(),phase:Math.random()*4000});
+  if(type==="banana")floater(t("groundBanana"),"#ffc300");
+  if(type==="manhole")floater(t("groundManhole"),"#ff9f9f");
+  if(type==="spikes")floater(t("groundSpikes"),"#ff9f9f");
+}
+function spawnChaser(){
+  if(chaser&&chaser.active)return;
+  var fromLeft=player.x>W/2;
+  chaser={active:true,x:fromLeft?-70:W+70,honkAt:0};
+  chaserSpawned=true;
+  floater(t("chaserSpawn"),"#ff6b6e"); sndHonk();
+}
+/* Halftime / surprise events */
+function triggerEvent(){
+  var pool=["burst","chaser","ground","coinrain","rain"];
+  var kind=pool[Math.floor(Math.random()*pool.length)];
+  $("warnBox").textContent = kind==="coinrain" ? t("halfCoinRain") : t("halfEvent");
+  $("warnBox").classList.add("show"); sndWarn();
+  if(halfPending===false&&cfg&&cfg.halftime) halfPending=true;
+  setTimeout(function(){
+    $("warnBox").classList.remove("show");
+    if(state!=="playing")return;
+    if(kind==="burst"){ $("dangerTag").textContent=t("dangerBurst"); for(var i=0;i<7;i++)(function(k){ setTimeout(function(){ if(state==="playing")spawnHazard(true); },k*110); })(i); }
+    else if(kind==="chaser"){ spawnChaser(); }
+    else if(kind==="ground"){ for(var j=0;j<4;j++)spawnGround(["banana","manhole","spikes","lego"][j%4]); floater(t("groundChain"),"#ff9f9f"); }
+    else if(kind==="coinrain"){ for(var m=0;m<9;m++)(function(k){ setTimeout(function(){ if(state==="playing")spawnCoin(Math.random()<.3,60+k*((W-120)/8)); },k*130); })(m); }
+    else if(kind==="rain"){ rainUntil=performance.now()+9000; floater(t("rainAccel"),"#ff9f9f"); }
+    setTimeout(function(){ if(state==="playing")$("dangerTag").textContent=t("dangerReady"); },2600);
+  },900);
+}
+
+/* ================= Death & win ================= */
+function gainCoins(baseVal){
+  var gain=baseVal*coinValue()*(cfg?cfg.coinMul:1);
+  S.wallet+=gain; S.lifetimeCoins+=gain; runCoinGain+=gain;
+  return gain;
+}
+function die(deathId){
+  if(state!=="playing")return;
+  var now=performance.now();
+  if(now<invincibleUntil)return;
+  if(shieldOn){ /* shield saves you */
+    shieldOn=false; S.shieldSaves++; invincibleUntil=now+1500; sndShield();
+    objects=objects.filter(function(o){return Math.abs(o.x-player.x)>170||o.kind!=="hazard"});
+    floater(t("shieldSave"),"#00bbf9");
+    for(var i=0;i<14;i++)particles.push({x:player.x,y:GROUND-40,vx:(Math.random()-.5)*6,vy:-Math.random()*4,life:.8,color:"#00bbf9",r:2.5});
+    checkAch(); updateHUD(); return;
+  }
+  state="dead"; deadInfo=deathById[deathId];
+  S.totalDeaths++; sndDie(); shake=14;
+  var isNew=!S.unlocked[deathId]; S.unlocked[deathId]=true;
+  if(elapsed>S.best)S.best=elapsed;
+  for(var j=0;j<26;j++)particles.push({x:player.x,y:GROUND-30,vx:(Math.random()-.5)*7,vy:-Math.random()*6-1,life:1,color:Math.random()<.5?"#e5383b":"#f2f0e9",r:2+Math.random()*3});
+  logDeath(deadInfo,elapsed); renderDex(); updateHUD(); checkAch();
+  deathMeta={id:deathId,no:S.totalDeaths,time:elapsed,isNew:isNew,mode:runMode,coins:runCoinGain,
+    lastIdx:Math.floor(Math.random()*LAST_WORDS.length),commentIdx:Math.floor(Math.random()*COMMENTS.length)};
+  renderDeathCert();
+  setTimeout(function(){ if(state==="dead")showOverlay("deathOverlay"); },650);
+}
+function winLevel(){
+  state="won"; sndWin();
+  if(elapsed>S.best)S.best=elapsed;
+  var lv=LEVELS[runLevel];
+  var stars=1+(revivesUsed===0?1:0)+((lv.goal.t==="survive"?runCoinCount>=15:elapsed<=75)?1:0);
+  var firstClear=!S.levelStars[runLevel];
+  if(stars>(S.levelStars[runLevel]||0))S.levelStars[runLevel]=stars;
+  var reward=(40+runLevel*25+(stars-1)*15); if(!firstClear)reward=Math.floor(reward/2);
+  S.wallet+=reward; S.lifetimeCoins+=reward;
+  for(var i=0;i<36;i++)particles.push({x:player.x+(Math.random()-.5)*120,y:GROUND-60-Math.random()*80,vx:(Math.random()-.5)*3,vy:-Math.random()*3,life:1,color:["#ffc300","#38d97f","#00bbf9","#e5383b"][i%4],r:2.5});
+  draw(performance.now());
+  winMeta={level:runLevel,stars:stars,reward:reward,firstClear:firstClear,coins:runCoinGain,revives:revivesUsed};
+  renderWin();
+  updateHUD(); checkAch();
+  setTimeout(function(){ if(state==="won")showOverlay("winOverlay"); },450);
+}
+function checkSpontaneous(dt){
+  spontTimer+=dt;
+  if(elapsed>14&&spontTimer>4){
+    spontTimer=0;
+    var p=0.16*Math.pow(0.75,S.upg.tough);
+    if(Math.random()<p){
+      var id=SPONTANEOUS[Math.floor(Math.random()*SPONTANEOUS.length)];
+      floater(deathById[id].emo+" "+dName(deathById[id])+"…","#ff6b6e");
+      setTimeout(function(){ if(state==="playing")die(id); },700);
+    }
+  }
+  if(performance.now()-player.lastMove>6000&&elapsed>6){ die("bored"); }
+}
+
+/* ================= Ad (simulated rewarded) ================= */
+var adTimerInt=null;
+function openAd(purpose){
+  adPurpose=purpose; state="ad";
+  hideOverlays(); $("adOverlay").hidden=false;
+  adLeft=3; adFinished=false; $("adBar").style.width="0%"; $("adSkipBtn").disabled=true; $("adSkipBtn").textContent=t("adWait");
+  $("adCount").textContent=t("adCountInit");
+  clearInterval(adTimerInt);
+  adTimerInt=setInterval(function(){
+    adLeft-=0.1;
+    $("adBar").style.width=((3-adLeft)/3*100)+"%";
+    if(adLeft>0){ $("adCount").textContent=tf("adCount",Math.ceil(adLeft)); }
+    else{
+      clearInterval(adTimerInt); adFinished=true;
+      $("adCount").textContent=t("adDone");
+      $("adSkipBtn").disabled=false; $("adSkipBtn").textContent=t("adClaim");
+    }
+  },100);
+}
+$("adSkipBtn").addEventListener("click",function(){
+  $("adOverlay").hidden=true;
+  if(adPurpose==="revive"){
+    revivesUsed++; state="playing";
+    objects=objects.filter(function(o){return o.kind!=="hazard"}); grounds=[];
+    if(chaser)chaser.x=player.x>W/2?-160:W+160;
+    player.jumpY=0;player.vy=0;player.grounded=true;
+    invincibleUntil=performance.now()+(3000+S.upg.inv*1000);
+    startAt=performance.now()-elapsed*1000;
+    toast(tf("toastRevive",3+S.upg.inv));
+    requestAnimationFrame(loop);
+  }else{
+    S.wallet+=runCoinGain; S.lifetimeCoins+=runCoinGain; doubled=true;
+    updateHUD(); state="dead";
+    showOverlay("deathOverlay");
+    toast(tf("toastDouble",runCoinGain));
+    $("doubleBtn").disabled=true;
+  }
+});
+
+/* ================= Game flow ================= */
+function buildCfg(mode,levelIdx){
+  if(mode==="level"){
+    var lv=LEVELS[levelIdx];
+    return {goal:lv.goal,spawnMul:lv.cfg.spawn,groundMul:lv.cfg.ground,coinMul:1,halftime:!!lv.cfg.halftime,chaserAt:(lv.cfg.chaserAt!==undefined?lv.cfg.chaserAt:null)};
+  }
+  var d=DIFFS[menuDiff];
+  return {goal:null,spawnMul:d.spawn,groundMul:1,coinMul:d.coinMul,halftime:false,chaserAt:30};
+}
+function startRun(mode,levelIdx){
+  runMode=mode; runLevel=(mode==="level"?levelIdx:-1); cfg=buildCfg(mode,levelIdx);
+  objects=[];grounds=[];particles=[];floaters=[];
+  elapsed=0;score=0;runCoinCount=0;runCoinGain=0;revivesUsed=0;doubled=false;
+  spawnTimer=0.4;groundTimer=3;eventTimer=11+Math.random()*6;spontTimer=0;halfTimer=40;
+  invincibleUntil=0;magnetUntil=0;slowUntil=0;skillCdUntil=0;rainUntil=0;
+  shieldOn=!!S.skills.startshield; halftimeDone=false; halfPending=false; S._halfT=0; chaserSpawned=false; chaser=null;
+  player.x=W/2;player.lastMove=performance.now();player.jumpY=0;player.vy=0;player.grounded=true;
+  startAt=performance.now(); state="playing";
+  hideOverlays(); ac(); updateHUD();
+  toast(runMode==="level" ? tf("startLevelToast",runLevel+1,lvlName(runLevel),cfg.goal.t==="survive"?tf("startSurvive",cfg.goal.v):tf("startCoins",cfg.goal.v)) : tf("startEndlessToast",diffName(menuDiff)));
+  requestAnimationFrame(loop);
+}
+function goMenu(){
+  state="menu"; elapsed=0; score=0; chaser=null; objects=[]; grounds=[]; player.jumpY=0;player.vy=0;player.grounded=true;
+  hideOverlays(); showOverlay("menuOverlay"); renderLevels(); renderShop(); renderDex(); updateHUD();
+  draw(performance.now());
+}
+/* Menu wiring */
+function selectMode(m){
+  menuMode=m;
+  $("modeLevelBtn").classList.toggle("on",m==="level");
+  $("modeEndlessBtn").classList.toggle("on",m==="endless");
+  $("diffRow").style.display=m==="endless"?"flex":"none";
+  $("startBtn").textContent=m==="level"?t("startLevel"):t("startEndless");
+}
+$("modeLevelBtn").addEventListener("click",function(){ selectMode("level"); });
+$("modeEndlessBtn").addEventListener("click",function(){ selectMode("endless"); });
+$("diffRow").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){
+  menuDiff=b.getAttribute("data-diff");
+  $("diffRow").querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b)});
+}); });
+$("startBtn").addEventListener("click",function(){
+  ac();
+  if(menuMode==="level"){ renderLevels(); showOverlay("levelOverlay"); }
+  else startRun("endless",-1);
+});
+$("shopBtn").addEventListener("click",function(){ renderShop(); showOverlay("shopOverlay"); });
+$("dexBtn").addEventListener("click",function(){ renderDex(); showOverlay("dexOverlay"); });
+$("howBtn").addEventListener("click",function(){ showOverlay("howOverlay"); });
+document.querySelectorAll("[data-back]").forEach(function(b){ b.addEventListener("click",function(){ showOverlay("menuOverlay"); }); });
+$("retryBtn").addEventListener("click",function(){ startRun(runMode,runLevel); });
+$("reviveBtn").addEventListener("click",function(){ if(revivesUsed<maxRevives())openAd("revive"); });
+$("doubleBtn").addEventListener("click",function(){ if(runCoinGain>0&&!doubled)openAd("double"); });
+$("deathMenuBtn").addEventListener("click",goMenu);
+$("winMenuBtn").addEventListener("click",goMenu);
+$("pauseMenuBtn").addEventListener("click",goMenu);
+$("replayBtn").addEventListener("click",function(){ startRun("level",runLevel); });
+$("nextLevelBtn").addEventListener("click",function(){ if(runLevel+1<LEVELS.length)startRun("level",runLevel+1); });
+$("soundBtn").addEventListener("click",function(){ soundOn=!soundOn; this.textContent=soundOn?"🔊":"🔇"; this.title=soundOn?t("soundOn"):t("soundOff"); if(soundOn)sndStar(); });
+$("pauseBtn").addEventListener("click",togglePause);
+/* Fullscreen — stage 入全螢幕，HUD／控制跟住置頂；唔支援就提示，唔影響遊戲 */
+function isFullscreen(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
+function syncFsBtns(){
+  var fs=isFullscreen();
+  var b=$("fsBtn"); if(b){ b.textContent=fs?"✕":"⛶"; b.title=fs?t("fsExitShort"):t("fsEnterShort"); b.setAttribute("aria-label",fs?t("fsExitShort"):t("fsEnterShort")); }
+  var m=$("fsMenuBtn"); if(m){ m.textContent=fs?t("fsExit"):t("fsEnter"); }
+}
+function toggleFullscreen(){
+  try{
+    if(isFullscreen()){
+      var ex=document.exitFullscreen||document.webkitExitFullscreen;
+      if(ex)ex.call(document);
+      return;
+    }
+    var st=$("stage");
+    var req=st.requestFullscreen||st.webkitRequestFullscreen;
+    if(!req){ toast(t("fsUnsupported")); return; }
+    var p=req.call(st);
+    if(p&&p.catch)p.catch(function(){ toast(t("fsDenied")); });
+  }catch(e){ toast(t("fsFailed")); }
+}
+$("fsBtn").addEventListener("click",toggleFullscreen);
+$("fsMenuBtn").addEventListener("click",toggleFullscreen);
+document.addEventListener("fullscreenchange",syncFsBtns);
+document.addEventListener("webkitfullscreenchange",syncFsBtns);
+$("resumeBtn").addEventListener("click",togglePause);
+function togglePause(){
+  if(state==="playing"){ state="paused"; showOverlay("pauseOverlay"); }
+  else if(state==="paused"){ state="playing"; hideOverlays(); startAt=performance.now()-elapsed*1000; player.lastMove=performance.now(); requestAnimationFrame(loop); }
+}
+$("skillBtn").addEventListener("click",function(){
+  if(state!=="playing"||!S.skills.timestop)return;
+  var now=performance.now(); if(now<skillCdUntil)return;
+  slowUntil=now+3000; skillCdUntil=now+15000; sndPickup();
+  floater(t("timestop"),"#c9b8ff"); updateHUD();
+});
+
+/* ================= Input ================= */
+window.addEventListener("keydown",function(e){
+  var k=e.key.toLowerCase();
+  keys[k]=true;
+  if(["arrowleft","arrowright","arrowup"," "].indexOf(k)>=0||e.key.indexOf("Arrow")===0)e.preventDefault();
+  if((k===" "||k==="arrowup"||k==="w")&&state==="playing"){ tryJump(); return; }
+  if(e.key===" "&&state==="menu"&&$("menuOverlay").hidden===false)$("startBtn").click();
+});
+window.addEventListener("keyup",function(e){keys[e.key.toLowerCase()]=false});
+function canvasX(clientX){ var r=canvas.getBoundingClientRect(); return (clientX-r.left)/r.width*W; }
+canvas.addEventListener("pointerdown",function(e){ pointerX=canvasX(e.clientX); try{canvas.setPointerCapture(e.pointerId)}catch(err){} tryJump(); });
+canvas.addEventListener("pointermove",function(e){ if(pointerX!==null)pointerX=canvasX(e.clientX); });
+canvas.addEventListener("pointerup",function(){pointerX=null});
+canvas.addEventListener("pointercancel",function(){pointerX=null});
+function hold(btn,set){
+  btn.addEventListener("pointerdown",function(e){e.preventDefault();set(true)});
+  ["pointerup","pointerleave","pointercancel"].forEach(function(ev){btn.addEventListener(ev,function(){set(false)})});
+}
+hold($("leftBtn"),function(v){holdL=v}); hold($("rightBtn"),function(v){holdR=v});
+function tryJump(){
+  if(state!=="playing"||!player.grounded)return;
+  player.grounded=false; player.vy=JUMP_V; player.lastMove=performance.now(); sndJump();
+}
+$("jumpBtn").addEventListener("pointerdown",function(e){ e.preventDefault(); tryJump(); });
+
+/* ================= Drawing ================= */
+function drawPlayer(now){
+  var x=player.x,y=GROUND-player.jumpY,inv=now<invincibleUntil,air=!player.grounded;
+  ctx.save(); ctx.translate(x,y);
+  if(inv&&Math.floor(now/120)%2===0)ctx.globalAlpha=.35;
+  var moving=(keys["arrowleft"]||keys["a"]||holdL||keys["arrowright"]||keys["d"]||holdR||pointerX!==null);
+  var bob=air?0:(moving?Math.sin(player.walk)*2:Math.sin(now/500)*1.2);
+  var shScale=Math.max(.45,1-player.jumpY/320);
+  ctx.fillStyle="rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(0,player.jumpY+4,26*shScale,6*shScale,0,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle="#111"; ctx.lineWidth=7; ctx.lineCap="round";
+  var lp=air?7:(moving?Math.sin(player.walk)*10:0);
+  ctx.beginPath(); ctx.moveTo(-6,-22); ctx.lineTo(-8+lp,air?-12:-2); ctx.moveTo(6,-22); ctx.lineTo(8-lp,air?-12:-2); ctx.stroke();
+  var coat = S.skin==="gold" ? "#8a6d1f" : S.skin==="robot" ? "#2b3440" : S.skin==="pumpkin" ? "#3a2410" : "#23232c";
+  ctx.fillStyle=coat; ctx.beginPath();
+  ctx.moveTo(-15,-52+bob); ctx.lineTo(15,-52+bob); ctx.lineTo(11,-20); ctx.lineTo(-11,-20); ctx.closePath(); ctx.fill();
+  ctx.fillStyle= S.skin==="gold" ? "#ffe066" : "#e5383b"; ctx.fillRect(-2,-52+bob,4,14);
+  /* head by skin */
+  var hy=-64+bob;
+  if(S.skin==="robot"){
+    ctx.fillStyle="#9aa7b4"; ctx.fillRect(-13,hy-13,26,26);
+    ctx.strokeStyle="#9aa7b4"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,hy-13); ctx.lineTo(0,hy-22); ctx.stroke();
+    ctx.fillStyle="#e5383b"; ctx.beginPath(); ctx.arc(0,hy-24,3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#00bbf9"; ctx.fillRect(-8,hy-4,5,5); ctx.fillRect(3,hy-4,5,5);
+    ctx.fillStyle="#111"; ctx.fillRect(-6,hy+7,12,2.5);
+  } else if(S.skin==="pumpkin"){
+    ctx.fillStyle="#f07f13"; ctx.beginPath(); ctx.arc(0,hy,14.5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#2e5e1e"; ctx.fillRect(-2,hy-19,4,6);
+    ctx.fillStyle="#111";
+    ctx.beginPath(); ctx.moveTo(-8,hy-4); ctx.lineTo(-3,hy-4); ctx.lineTo(-5.5,hy+1); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(3,hy-4); ctx.lineTo(8,hy-4); ctx.lineTo(5.5,hy+1); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-7,hy+7); ctx.lineTo(-3,hy+4); ctx.lineTo(0,hy+7); ctx.lineTo(3,hy+4); ctx.lineTo(7,hy+7); ctx.lineTo(0,hy+10); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.fillStyle= S.skin==="gold" ? "#f7d774" : "#f2d5b8"; ctx.beginPath(); ctx.arc(0,hy,14,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#111"; ctx.beginPath(); ctx.arc(0,hy-4,14,Math.PI,Math.PI*2); ctx.fill(); ctx.fillRect(-15,hy-6,30,4);
+    if(state==="dead"){
+      ctx.lineWidth=2.4; ctx.strokeStyle="#111";
+      [-6,6].forEach(function(ex){ ctx.beginPath(); ctx.moveTo(ex-3,hy-3); ctx.lineTo(ex+3,hy+3); ctx.moveTo(ex+3,hy-3); ctx.lineTo(ex-3,hy+3); ctx.stroke(); });
+      ctx.beginPath(); ctx.arc(0,hy+10,4,0,Math.PI); ctx.stroke();
+    } else if(S.skin==="cool"){
+      ctx.fillStyle="#0a0a0c"; ctx.fillRect(-13,hy-4,26,6);
+      ctx.strokeStyle="#ffc300"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,hy+16,7,0.2*Math.PI,0.8*Math.PI); ctx.stroke();
+      ctx.strokeStyle="#111"; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(-4,hy+9); ctx.lineTo(4,hy+9); ctx.stroke();
+    } else {
+      ctx.fillStyle="#111";
+      ctx.beginPath(); ctx.arc(-5,hy,2,0,Math.PI*2); ctx.arc(5,hy,2,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle="#111"; ctx.lineWidth=1.8; ctx.beginPath(); ctx.arc(0,hy+5,4,0.15*Math.PI,0.85*Math.PI); ctx.stroke();
+    }
+    if(S.skin==="gold"){ ctx.font="17px serif"; ctx.textAlign="center"; ctx.fillText("👑",0,hy-16); }
+  }
+  if(shieldOn){ ctx.strokeStyle="#00bbf9"; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(0,-38,36,0,Math.PI*2); ctx.stroke(); }
+  else if(inv){ ctx.strokeStyle="#38d97f"; ctx.lineWidth=2; ctx.setLineDash([6,5]); ctx.beginPath(); ctx.arc(0,-38,34,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+}
+function drawGrounds(now){
+  ctx.textAlign="center";
+  grounds.forEach(function(g){
+    var age=(now-g.born)/1000;
+    if(g.type==="banana"){ ctx.font="26px serif"; ctx.fillText("🍌",g.x,GROUND+6); }
+    else if(g.type==="lego"){ ctx.font="24px serif"; ctx.fillText("🧩",g.x,GROUND+6); }
+    else if(g.type==="bag"){ ctx.font="26px serif"; ctx.fillText("💰",g.x,GROUND+4); }
+    else if(g.type==="clover"){ ctx.font="24px serif"; ctx.fillText("🍀",g.x,GROUND+4); }
+    else if(g.type==="manhole"){
+      var cyc=((now+g.phase)%4200)/4200, open=cyc>0.45;
+      if(open){ ctx.fillStyle="#000"; ctx.beginPath(); ctx.ellipse(g.x,GROUND+3,26,7,0,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle="#3d3d48"; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(g.x-30,GROUND+1,13,4,-0.5,0,Math.PI*2); ctx.stroke(); }
+      else { ctx.fillStyle="#33333d"; ctx.beginPath(); ctx.ellipse(g.x,GROUND+3,26,7,0,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle="#454552"; ctx.beginPath(); ctx.ellipse(g.x,GROUND+2,18,4.5,0,0,Math.PI*2); ctx.fill(); }
+    }
+    else if(g.type==="spikes"){
+      var ph=((now+g.phase)%3600)/3600;
+      ctx.fillStyle= ph>0.62 ? "#c8ccd4" : "rgba(200,204,212,.35)";
+      for(var s=-1;s<=1;s++){ ctx.beginPath(); var bx=g.x+s*15; ctx.moveTo(bx-7,GROUND+4); ctx.lineTo(bx,GROUND-(ph>0.62?20:8)); ctx.lineTo(bx+7,GROUND+4); ctx.closePath(); ctx.fill(); }
+    }
+  });
+}
+function draw(now){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(shake>0){ ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake); shake*=.85; if(shake<.4)shake=0; }
+  ctx.fillStyle="#f4ecd8"; ctx.beginPath(); ctx.arc(W-110,74,30,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#0c0c0f"; ctx.beginPath(); ctx.arc(W-122,64,26,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#14141a";
+  var bw=[90,130,70,160,100,120,80,150,95,110];
+  var bx=0; for(var i=0;i<bw.length;i++){ var bh=90+((i*53)%70); ctx.fillRect(bx,GROUND-bh,bw[i],bh); bx+=bw[i]+6; }
+  ctx.fillStyle="rgba(255,195,0,.75)";
+  for(var j=0;j<26;j++){ var wx=(j*167)%W, wy=GROUND-30-((j*89)%110); if((j+Math.floor(now/1400))%3!==0)ctx.fillRect(wx,wy,7,9); }
+  ctx.fillStyle="#101014"; ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.fillStyle="#1c1c22"; ctx.fillRect(0,GROUND,W,4);
+  ctx.font="18px serif"; ctx.fillStyle="#3d3d48"; ctx.textAlign="left";
+  [70,250,430,640,820].forEach(function(gx,i){ ctx.fillText("🪦",gx,GROUND+34+((i%2)*14)); });
+  drawGrounds(now);
+  objects.forEach(function(o){
+    ctx.save(); ctx.translate(o.x,o.y); ctx.rotate(o.rot);
+    if(o.kind==="pickup"){ ctx.fillStyle="rgba(0,187,249,.16)"; ctx.beginPath(); ctx.arc(0,0,24+Math.sin(now/200)*3,0,Math.PI*2); ctx.fill(); }
+    ctx.font=o.size+"px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(o.emo,0,0); ctx.restore();
+  });
+  if(chaser&&chaser.active){
+    ctx.save(); ctx.translate(chaser.x,GROUND);
+    ctx.fillStyle="rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(0,4,34,6,0,0,Math.PI*2); ctx.fill();
+    ctx.font="52px serif"; ctx.textAlign="center"; ctx.textBaseline="alphabetic";
+    if(chaser.x<player.x){ ctx.scale(-1,1); }
+    ctx.fillText("🚕",0,6);
+    ctx.restore();
+    ctx.font="900 12px 'Noto Sans TC','Noto Sans SC','Noto Sans JP','Noto Sans KR',sans-serif"; ctx.textAlign="center"; ctx.fillStyle="#ff6b6e";
+    ctx.fillText(t("chaserLabel"),chaser.x,GROUND-58);
+  }
+  particles.forEach(function(p){ ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); });
+  ctx.globalAlpha=1;
+  drawPlayer(now);
+  ctx.textAlign="center"; ctx.font="900 19px 'Noto Sans TC','Noto Sans SC','Noto Sans JP','Noto Sans KR',sans-serif";
+  floaters.forEach(function(f){ ctx.globalAlpha=Math.max(0,f.life); ctx.fillStyle=f.color; ctx.fillText(f.text,f.x,f.y); });
+  ctx.globalAlpha=1;
+  ctx.restore();
+  ctx.setTransform(1,0,0,1,0,1);
+}
+
+/* ================= Loop ================= */
+var lastT=0;
+function loop(now){
+  if(state!=="playing"){ draw(now); return; }
+  var dt=Math.min(.05,(now-lastT)/1000||.016); lastT=now;
+  elapsed=(now-startAt)/1000;
+  score=elapsed*10+runCoinGain*10;
+  var slowF = now<slowUntil ? 0.35 : 1;
+
+  /* movement */
+  var speed=moveSpeed(),dx=0;
+  if(keys["arrowleft"]||keys["a"]||holdL)dx-=speed*dt;
+  if(keys["arrowright"]||keys["d"]||holdR)dx+=speed*dt;
+  if(pointerX!==null){ var diff=pointerX-player.x; if(Math.abs(diff)>4)dx+=Math.max(-speed*dt,Math.min(speed*dt,diff)); }
+  if(dx!==0){ player.x=Math.max(28,Math.min(W-28,player.x+dx)); player.lastMove=now; player.walk+=dt*14; player.dir=dx>0?1:-1; }
+
+  /* jump physics: gravity pulls you back down, landing resets */
+  if(!player.grounded){
+    player.vy-=GRAV*dt;
+    player.jumpY+=player.vy*dt;
+    if(player.jumpY<=0){
+      player.jumpY=0; player.vy=0; player.grounded=true;
+      for(var li=0;li<6;li++)particles.push({x:player.x+(Math.random()-.5)*30,y:GROUND+2,vx:(Math.random()-.5)*3,vy:-Math.random()*1.2,life:.5,color:"#a8a5a0",r:2});
+    }
+  }
+
+  /* level goal check */
+  if(cfg.goal){
+    if(cfg.goal.t==="survive"&&elapsed>=cfg.goal.v){ winLevel(); draw(now); return; }
+    if(cfg.goal.t==="coins"&&runCoinCount>=cfg.goal.v){ winLevel(); draw(now); return; }
+    if(cfg.halftime&&!halftimeDone&&elapsed>=cfg.goal.v/2){ halftimeDone=true; triggerEvent(); }
+  }
+  /* chaser scheduling */
+  if(cfg.chaserAt!==null&&!chaserSpawned&&elapsed>=cfg.chaserAt)spawnChaser();
+  /* endless periodic events */
+  if(runMode==="endless"){ halfTimer-=dt; if(halfTimer<=0){ halfTimer=40; triggerEvent(); } }
+  if(halfPending){ if(elapsed>0){ S._halfT=(S._halfT||0)+dt; if(S._halfT>=5){ halfPending=false; S._halfT=0; S.halftimeSurvived++; checkAch(); } } }
+
+  /* spawning */
+  spawnTimer-=dt;
+  var interval=Math.max(.22,(.68-elapsed*.012)/cfg.spawnMul)*(now<rainUntil?0.55:1);
+  if(spawnTimer<=0){ spawnTimer=interval*(0.6+Math.random()*.7);
+    var r=Math.random();
+    if(r<.62)spawnHazard(false); else if(r<.74)spawnPickup(); else spawnCoin(Math.random()<.22);
+    if(elapsed>20&&Math.random()<.25)spawnHazard(false);
+  }
+  groundTimer-=dt;
+  if(groundTimer<=0){ groundTimer=(6+Math.random()*5)/cfg.groundMul; spawnGround(); }
+  eventTimer-=dt;
+  if(eventTimer<=0){
+    eventTimer=13+Math.random()*7;
+    $("warnBox").textContent=t("warnDefault"); $("warnBox").classList.add("show"); sndWarn();
+    $("dangerTag").textContent=t("dangerBurst");
+    setTimeout(function(){
+      $("warnBox").classList.remove("show");
+      if(state==="playing"){ for(var i=0;i<7;i++)(function(k){ setTimeout(function(){ if(state==="playing")spawnHazard(true); },k*110); })(i); }
+      setTimeout(function(){ if(state==="playing")$("dangerTag").textContent=t("dangerReady"); },2600);
+    },900);
+  }
+  checkSpontaneous(dt);
+
+  /* chaser update */
+  if(chaser&&chaser.active){
+    var cs=(215+Math.min(85,elapsed*0.9))*slowF;
+    var dir=player.x>=chaser.x?1:-1;
+    chaser.x+=dir*cs*dt;
+    S.chaserTime+=dt;
+    if(now>chaser.honkAt&&Math.abs(chaser.x-player.x)<260){ chaser.honkAt=now+2600; sndHonk(); }
+    if(Math.abs(chaser.x-player.x)<36&&player.jumpY<30){ die("taxi"); }
+  }
+
+  /* objects update + collision */
+  var inv=now<invincibleUntil;
+  var magnetActive = S.skills.magnetbody||now<magnetUntil;
+  objects=objects.filter(function(o){
+    if(magnetActive&&(o.kind==="coin"||o.kind==="star")){
+      var mdx=player.x-o.x, mdy=(GROUND-player.jumpY-40)-o.y, dist=Math.sqrt(mdx*mdx+mdy*mdy);
+      if(dist<170&&dist>4){ o.x+=mdx/dist*260*dt; o.y+=mdy/dist*260*dt; }
+    }
+    o.y+=o.vy*(dt*60)*.9*slowF; o.rot+=o.vr*slowF;
+    if(o.y>GROUND+16){
+      if(o.kind==="hazard") floater(t("closeCall"),"#a8a5a0");
+      return false;
+    }
+    var hitY=o.y>GROUND-player.jumpY-78&&o.y<GROUND-player.jumpY+6;
+    var hitX=Math.abs(o.x-player.x)<(player.w/2+o.size/2-6);
+    if(hitY&&hitX){
+      if(o.kind==="coin"||o.kind==="star"){
+        var val=o.kind==="star"?3:1; runCoinCount+=val;
+        var g=gainCoins(val);
+        if(o.kind==="star")sndStar(); else sndCoin();
+        floaters.push({text:o.emo+" +"+g,x:o.x,y:GROUND-100,life:1,color:"#ffc300"});
+        for(var i=0;i<8;i++)particles.push({x:o.x,y:o.y,vx:(Math.random()-.5)*4,vy:-Math.random()*3,life:.7,color:"#ffc300",r:2});
+        return false;
+      }else if(o.kind==="pickup"){
+        sndPickup();
+        if(o.ptype==="shield"){ shieldOn=true; floater(t("pickupShield"),"#00bbf9"); }
+        else if(o.ptype==="magnet"){ magnetUntil=performance.now()+8000; floater(t("pickupMagnet"),"#00bbf9"); }
+        else if(o.ptype==="slow"){ slowUntil=performance.now()+5000; floater(t("pickupSlow"),"#c9b8ff"); }
+        return false;
+      }else if(!inv){
+        die(o.death); return false;
+      }
+    }
+    return true;
+  });
+  /* ground items */
+  if(state==="playing"){
+    grounds=grounds.filter(function(g){
+      var age=now-g.born;
+      var maxAge=(g.type==="bag"||g.type==="clover")?16000:14000;
+      if(age>maxAge)return false;
+      if(Math.abs(g.x-player.x)<30&&player.jumpY<=24){
+        if(g.type==="banana"){ if(!inv){ die("banana"); return false; } return true; }
+        if(g.type==="lego"){ if(!inv){ die("lego"); return false; } return true; }
+        if(g.type==="manhole"){ var cyc=((now+g.phase)%4200)/4200; if(cyc>0.45&&!inv){ die("manhole"); return false; } }
+        if(g.type==="spikes"){ var ph=((now+g.phase)%3600)/3600; if(ph>0.62&&!inv){ die("spikes"); return false; } }
+        if(g.type==="bag"){ var g2=gainCoins(5); runCoinCount+=5; sndCoin(); floater(tf("bagCoins",g2),"#ffc300"); updateHUD(); return false; }
+        if(g.type==="clover"){ shieldOn=true; sndPickup(); floater(t("cloverShield"),"#38d97f"); return false; }
+      }
+      return true;
+    });
+  }
+  particles=particles.filter(function(p){ p.x+=p.vx;p.y+=p.vy;p.vy+=.18;p.life-=.02; return p.life>0; });
+  floaters=floaters.filter(function(f){ f.y-= .6; f.life-=.012; return f.life>0; });
+
+  draw(now); updateHUD();
+  if(state==="playing")requestAnimationFrame(loop);
+  else draw(now);
+}
+
+/* ================= Init ================= */
+applyLang(currentLang);
+draw(performance.now());
+(function idle(){ if(state==="menu"){ draw(performance.now()); requestAnimationFrame(idle); } })();
+})();
+</script>
+</body>
+</html>
